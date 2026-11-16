@@ -32,6 +32,16 @@ Same history, two apps:
 
 **Needs:** macOS 26 (Tahoe) or later. One download runs natively on both Apple silicon and Intel Macs.
 
+**With Homebrew:**
+
+```sh
+brew tap kalki-kgp/tap
+brew trust kalki-kgp/tap
+brew install --cask stash
+```
+
+**Or by hand:**
+
 1. Download `Stash-<version>.dmg` from [Releases](https://github.com/kalki-kgp/stash/releases/latest).
 2. Open the DMG and drag **Stash** onto **Applications**.
 3. Open Stash from Applications.
