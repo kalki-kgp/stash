@@ -37,7 +37,7 @@ Same history, two apps:
 ```sh
 brew tap kalki-kgp/tap
 brew trust kalki-kgp/tap
-brew install --cask stash
+brew install --cask stash-clipboard
 ```
 
 **Or by hand:**
