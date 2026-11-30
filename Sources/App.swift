@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var panelSize: NSSize?
     private let permissions = Permissions()
     private let shortcut = ShortcutSetting()
+    private let updater = Updater()
     private var onboardingWindow: NSWindow?
     private static let panelMargin: CGFloat = 24
 
@@ -91,7 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // (pictures behind screenshot copies) the old import skipped.
         let importPending = Permissions.maccyInstalled && !Permissions.importDone
             && !UserDefaults.standard.bool(forKey: "offeredImportV2")
-        var wantsSetup = !UserDefaults.standard.bool(forKey: "onboarded") || stalePaste || importPending
+        let freshInstall = !UserDefaults.standard.bool(forKey: "onboarded")
+        var wantsSetup = freshInstall || stalePaste || importPending
         UserDefaults.standard.set(true, forKey: "offeredImportV2")
         #if STASH_TEST
         wantsSetup = ProcessInfo.processInfo.environment["STASH_ONBOARD"] != nil
@@ -110,6 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
         #if STASH_TEST
         TestHook.install(app: self, history: history, watcher: watcher)
+        #else
+        updater.start(freshInstall: freshInstall)
         #endif
     }
 
@@ -133,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.onKey = { [weak self] event in self?.history.handle(event) ?? false }
         panel.onMouseMoved = { [weak self] in self?.history.hoverArmed = true }
 
-        let root = PanelView(history: history)
+        let root = PanelView(history: history, updater: updater)
             .background(WindowGlass())
             .buttonBorderShape(.capsule)
             .padding(Self.panelMargin)
@@ -173,6 +177,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func showMenu() {
         let menu = NSMenu()
         menu.delegate = self
+        if let release = updater.available {
+            menu.addItem(withTitle: "Update to Stash \(release.version)", action: #selector(installUpdate), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         menu.addItem(withTitle: "Open Stash", action: #selector(openFromMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
         let pause = menu.addItem(withTitle: watcher.isPaused ? "Resume Saving Copies" : "Pause Saving Copies",
@@ -192,6 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func menuDidClose(_ menu: NSMenu) { statusItem.menu = nil }
 
     @objc private func openOnboarding() { showOnboarding() }
+
+    @objc private func installUpdate() { updater.install() }
 
     @objc private func openFromMenu() { DispatchQueue.main.async { self.showPanel(atCursor: false) } }
 
@@ -225,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.title = "Stash Settings"
-            let root = OnboardingView(permissions: permissions, shortcut: shortcut) { [weak window] in window?.close() }
+            let root = OnboardingView(permissions: permissions, shortcut: shortcut, updater: updater) { [weak window] in window?.close() }
                 // Rows come and go (Quit Maccy removes one), so the window follows the content's
                 // height, keeping its top edge in place.
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak window] height in

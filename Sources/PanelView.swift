@@ -4,6 +4,7 @@ import SwiftUI
 /// `History.handle`, before the search field sees them.
 struct PanelView: View {
     @ObservedObject var history: History
+    @ObservedObject var updater: Updater
     @FocusState private var searchFocused: Bool
     @State private var confirmingClear = false
 
@@ -77,8 +78,25 @@ struct PanelView: View {
                 }
             }
             Spacer()
+            if let release = updater.available {
+                ChromeTextButton(symbol: "arrow.down.circle", title: updateTitle(release),
+                                 help: "Download and install Stash \(release.version)",
+                                 isEnabled: updater.phase != .downloading && updater.phase != .installing) {
+                    updater.install()
+                }
+                .transition(.softAppear)
+            }
             ChromeCircleButton(symbol: "gearshape", help: "Settings") { history.openSettings?() }
             ChromeCircleButton(symbol: "power", help: "Quit Stash") { NSApp.terminate(nil) }
+        }
+    }
+
+    private func updateTitle(_ release: Updater.Release) -> String {
+        switch updater.phase {
+        case .downloading: "Downloading…"
+        case .installing: "Installing…"
+        case .failed: "Retry Update"
+        default: "Update to \(release.version)"
         }
     }
 }

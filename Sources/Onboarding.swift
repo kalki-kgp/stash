@@ -159,6 +159,7 @@ final class Permissions: ObservableObject {
 struct OnboardingView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var shortcut: ShortcutSetting
+    @ObservedObject var updater: Updater
     let done: () -> Void
 
     /// The first time it's the setup; after that the same window is where settings live.
@@ -279,6 +280,23 @@ struct OnboardingView: View {
                 }
             } }
 
+            // Setup is about getting Stash working; updates wait for Settings too.
+            if !isFirstRun {
+                ChromeSection(title: "Updates") { ChromeCard {
+                    ChromeRow(title: "Check for updates", detail: "Once a day. Sends only the version numbers.") {
+                        IconTile(symbol: "arrow.triangle.2.circlepath", hue: 6)
+                    } control: {
+                        SettingsSwitch(isOn: $updater.checksAutomatically)
+                    }
+                    ChromeRowDivider(inset: 50)
+                    ChromeRow(title: updateTitle, detail: updateDetail) {
+                        IconTile(symbol: "shippingbox.fill", hue: 7)
+                    } control: {
+                        updateControl
+                    }
+                } }
+            }
+
             HStack {
                 // Setup is about getting Stash working; the coffee link waits for Settings.
                 if !isFirstRun {
@@ -300,6 +318,38 @@ struct OnboardingView: View {
 }
 
 extension OnboardingView {
+    var updateTitle: String {
+        if let release = updater.available { return "Stash \(release.version) is out" }
+        return "Stash \(updater.current)"
+    }
+
+    var updateDetail: String {
+        switch updater.phase {
+        case .checking: return "Checking…"
+        case .downloading: return "Downloading…"
+        case .installing: return "Installing. Stash reopens by itself."
+        case .failed(let message): return message
+        case .idle:
+            if updater.available != nil { return "You're on \(updater.current). Updating keeps your history." }
+            return updater.upToDate ? "This is the newest version." : "The version you're running."
+        }
+    }
+
+    @ViewBuilder
+    var updateControl: some View {
+        if updater.available != nil {
+            ChromeTextButton(symbol: "arrow.down.circle", title: "Update", help: "Download and install the new version",
+                             isEnabled: updater.phase != .downloading && updater.phase != .installing) {
+                updater.install()
+            }
+        } else {
+            ChromeTextButton(symbol: "arrow.clockwise", title: "Check Now", help: "Check for a new version",
+                             isEnabled: updater.phase != .checking) {
+                updater.checkNow()
+            }
+        }
+    }
+
     var shortcutDetail: String {
         if let problem = shortcut.problem { return problem }
         return shortcut.isRecording ? "Press the new shortcut. Esc cancels." : "Opens your history from any app."
