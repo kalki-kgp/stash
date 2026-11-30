@@ -79,27 +79,14 @@ struct PanelView: View {
             }
             Spacer()
             if let release = updater.available {
-                ChromeTextButton(symbol: "arrow.down.circle", title: updateTitle(release),
-                                 help: "Download and install Stash \(release.version)",
-                                 isEnabled: updater.phase != .downloading && updater.phase != .installing) {
-                    updater.install()
-                }
-                .transition(.softAppear)
+                UpdateButton(updater: updater, title: "Update to \(release.version)")
+                    .transition(.softAppear)
             }
             ChromeCircleButton(symbol: "gearshape", help: "Settings") { history.openSettings?() }
             ChromeCircleButton(symbol: "power", help: "Quit Stash") {
                 Telemetry.shared.count(.quits)
                 NSApp.terminate(nil)
             }
-        }
-    }
-
-    private func updateTitle(_ release: Updater.Release) -> String {
-        switch updater.phase {
-        case .downloading: "Downloading…"
-        case .installing: "Installing…"
-        case .failed: "Retry Update"
-        default: "Update to \(release.version)"
         }
     }
 }

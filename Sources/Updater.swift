@@ -10,11 +10,13 @@ final class Updater: ObservableObject {
         let url: String
     }
 
-    enum Phase: Equatable { case idle, checking, downloading, installing, failed(String) }
+    enum Phase: Equatable { case idle, checking, downloading, installing, restarting, failed(String) }
 
     /// The newest release, when it's newer than the running app.
     @Published private(set) var available: Release?
     @Published private(set) var phase: Phase = .idle
+    /// 0…1 while the DMG downloads.
+    @Published private(set) var progress: Double = 0
     /// Set after a check that found nothing newer, so Settings can say so.
     @Published private(set) var upToDate = false
     @Published var checksAutomatically: Bool {
@@ -104,25 +106,49 @@ final class Updater: ObservableObject {
 
     private var isFailed: Bool { if case .failed = phase { true } else { false } }
 
+    /// Downloading, installing or restarting: the Update button waits.
+    var isBusy: Bool { phase == .downloading || phase == .installing || phase == .restarting }
+
+    /// Downloads to a temporary file, reporting progress as it goes.
+    static func download(_ url: URL, progress: @escaping (Double) -> Void) async throws -> URL {
+        let delegate = ProgressDownload(onProgress: progress)
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        return try await withCheckedThrowingContinuation { continuation in
+            delegate.continuation = continuation
+            session.downloadTask(with: url).resume()
+        }
+    }
+
     // MARK: Installing
 
     /// Downloads the DMG, checks the app inside it, swaps it in for the running copy and relaunches.
     /// When the app's folder isn't writable, opens the download in the browser instead.
     func install() {
-        guard let release = available, let url = URL(string: release.url), phase != .downloading, phase != .installing else { return }
+        guard let release = available, let url = URL(string: release.url), !isBusy else { return }
         let target = target
         guard FileManager.default.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
             NSWorkspace.shared.open(url)
             return
         }
+        progress = 0
         phase = .downloading
         Task { @MainActor in
             do {
-                let (file, response) = try await Self.session.download(from: url)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError("The download failed.") }
+                let file = try await Self.download(url) { fraction in
+                    DispatchQueue.main.async { self.progress = max(self.progress, fraction) }
+                }
+                self.progress = 1
+                // Long enough to see the ring close before the next step.
+                try await Task.sleep(for: .milliseconds(350))
                 self.phase = .installing
+                let started = Date()
                 let staged = try await Task.detached { try Self.stage(dmg: file, version: release.version, next: target) }.value
                 try await Task.detached { try Self.swap(target, with: staged) }.value
+                try? FileManager.default.removeItem(at: file)
+                try await Task.sleep(for: .seconds(max(0, 0.8 - Date().timeIntervalSince(started))))
+                self.phase = .restarting
+                try await Task.sleep(for: .milliseconds(900))
                 self.relaunch()
             } catch {
                 self.phase = .failed((error as? UpdateError)?.message ?? "The update didn't install.")
@@ -240,4 +266,41 @@ final class Updater: ObservableObject {
 struct UpdateError: Error {
     let message: String
     init(_ message: String) { self.message = message }
+}
+
+/// Reports bytes as they arrive and hands back the finished file (moved out of URLSession's
+/// temporary spot, which is deleted as soon as the callback returns).
+private final class ProgressDownload: NSObject, URLSessionDownloadDelegate {
+    let onProgress: (Double) -> Void
+    var continuation: CheckedContinuation<URL, Error>?
+
+    init(onProgress: @escaping (Double) -> Void) { self.onProgress = onProgress }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData _: Int64,
+                    totalBytesWritten written: Int64, totalBytesExpectedToWrite expected: Int64) {
+        if expected > 0 { onProgress(Double(written) / Double(expected)) }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else {
+            finish(.failure(UpdateError("The download failed.")))
+            return
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Stash-update-\(UUID().uuidString).dmg")
+        do {
+            try FileManager.default.moveItem(at: location, to: file)
+            finish(.success(file))
+        } catch {
+            finish(.failure(error))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { finish(.failure(error)) }
+    }
+
+    private func finish(_ result: Result<URL, Error>) {
+        continuation?.resume(with: result)
+        continuation = nil
+    }
 }

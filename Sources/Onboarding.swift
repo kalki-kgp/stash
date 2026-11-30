@@ -402,6 +402,7 @@ extension OnboardingView {
         case .checking: return "Checking…"
         case .downloading: return "Downloading…"
         case .installing: return "Installing. Stash reopens by itself."
+        case .restarting: return "Reopening Stash…"
         case .failed(let message): return message
         case .idle:
             if updater.available != nil { return "You're on \(updater.current). Updating keeps your history." }
@@ -412,10 +413,7 @@ extension OnboardingView {
     @ViewBuilder
     var updateControl: some View {
         if updater.available != nil {
-            ChromeTextButton(symbol: "arrow.down.circle", title: "Update", help: "Download and install the new version",
-                             isEnabled: updater.phase != .downloading && updater.phase != .installing) {
-                updater.install()
-            }
+            UpdateButton(updater: updater, title: "Update")
         } else {
             ChromeTextButton(symbol: "arrow.clockwise", title: "Check Now", help: "Check for a new version",
                              isEnabled: updater.phase != .checking) {
