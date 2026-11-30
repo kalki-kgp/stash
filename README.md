@@ -179,7 +179,7 @@ Check whether the menu bar icon looks dimmed. If it does, saving is paused: ⌥-
 
 ## Privacy
 
-Your history stays on your Mac in `~/Library/Application Support/Stash` and nowhere else. The only network request Stash makes is a daily update check to stash.paperknife.app, which sends the Stash and macOS version numbers, nothing you copied. Turn it off in **Settings → Updates**.
+Your history stays on your Mac in `~/Library/Application Support/Stash` and nowhere else. Stash checks stash.paperknife.app for updates once a day and sends anonymous usage counts (how often the panel opens, which setup steps were done), never anything you copy. **Settings → Updates → Check for updates** turns both off. [PRIVACY.md](PRIVACY.md) lists every field.
 
 ## Uninstall
 

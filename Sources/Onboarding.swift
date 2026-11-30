@@ -73,6 +73,11 @@ final class Permissions: ObservableObject {
         if stuck != pasteLooksStuck { pasteLooksStuck = stuck }
         clipboard = NSPasteboard.general.accessBehavior
         login = SMAppService.mainApp.status
+        let telemetry = Telemetry.shared
+        if canPaste { telemetry.reach("paste_granted") }
+        if stuck { telemetry.reach("paste_stuck") }
+        if clipboardAllowed { telemetry.reach("clipboard_granted") }
+        if login == .enabled { telemetry.reach("login_on") }
         maccyRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.maccyID).isEmpty
         if canPaste { UserDefaults.standard.set(true, forKey: "accessibilityGranted") }
     }
@@ -81,6 +86,7 @@ final class Permissions: ObservableObject {
         // macOS ties the Accessibility switch to one exact build. An entry left by another build or
         // another copy of Stash shows as on but does nothing, so clear any entry first; the system
         // alert then creates a fresh one for the copy that's running, and its button opens the list.
+        Telemetry.shared.reach("paste_allow_clicked")
         Self.resetAccessibility()
         pasteRequestedAt = Date()
         pasteLooksStuck = false
@@ -121,9 +127,11 @@ final class Permissions: ObservableObject {
                 if let count {
                     FileManager.default.createFile(atPath: Self.importMarker.path, contents: nil)
                     self.maccyImport = .done(count)
+                    Telemetry.shared.reach("maccy_imported")
                     self.onImported?()
                 } else {
                     self.maccyImport = .blocked
+                    Telemetry.shared.reach("maccy_blocked")
                 }
             }
         }
@@ -160,6 +168,10 @@ struct OnboardingView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var shortcut: ShortcutSetting
     @ObservedObject var updater: Updater
+    @ObservedObject var telemetry = Telemetry.shared
+    @State private var email = UserDefaults.standard.string(forKey: "subscribedEmail") ?? ""
+    @State private var subscribed: Bool? = UserDefaults.standard.string(forKey: "subscribedEmail") != nil ? true : nil
+    @State private var feedbackSent: Bool?
     let done: () -> Void
 
     /// The first time it's the setup; after that the same window is where settings live.
@@ -283,7 +295,7 @@ struct OnboardingView: View {
             // Setup is about getting Stash working; updates wait for Settings too.
             if !isFirstRun {
                 ChromeSection(title: "Updates") { ChromeCard {
-                    ChromeRow(title: "Check for updates", detail: "Once a day. Sends only the version numbers.") {
+                    ChromeRow(title: "Check for updates", detail: "Once a day, with anonymous usage counts.") {
                         IconTile(symbol: "arrow.triangle.2.circlepath", hue: 6)
                     } control: {
                         SettingsSwitch(isOn: $updater.checksAutomatically)
@@ -293,6 +305,36 @@ struct OnboardingView: View {
                         IconTile(symbol: "shippingbox.fill", hue: 7)
                     } control: {
                         updateControl
+                    }
+                } }
+            }
+
+            if !isFirstRun {
+                ChromeSection(title: "Stay in Touch") { ChromeCard {
+                    ChromeRow(title: "News and new apps", detail: subscribeDetail) {
+                        IconTile(symbol: "envelope.fill", hue: 5)
+                    } control: {
+                        if subscribed == true { Granted(label: "Subscribed") } else {
+                            ChromeTextButton(symbol: "paperplane", title: "Subscribe", help: "Get an email when there's news",
+                                             isEnabled: emailLooksValid, action: subscribe)
+                        }
+                    }
+                    // The field gets its own line under the text, lined up with the title.
+                    if subscribed != true {
+                        TextField("you@example.com", text: $email)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { if emailLooksValid { subscribe() } }
+                            .padding(.leading, 50)
+                            .padding(.trailing, Chrome.rowControlTrailingPadding + 2)
+                            .padding(.bottom, 12)
+                    }
+                    ChromeRowDivider(inset: 50)
+                    ChromeRow(title: "Send feedback", detail: feedbackDetail) {
+                        IconTile(symbol: "bubble.left.fill", hue: 3)
+                    } control: {
+                        ChromeTextButton(symbol: "square.and.pencil", title: "Write", help: "Tell the developer what you think") {
+                            writeFeedback()
+                        }
                     }
                 } }
             }
@@ -318,6 +360,38 @@ struct OnboardingView: View {
 }
 
 extension OnboardingView {
+    var subscribeDetail: String {
+        switch subscribed {
+        case true?: "You'll hear about Stash updates and new apps from its developer."
+        case false?: "Couldn't subscribe. Try again in a bit."
+        case nil: "A rare email when Stash updates or a new app from its developer comes out."
+        }
+    }
+
+    var emailLooksValid: Bool {
+        let parts = email.trimmingCharacters(in: .whitespaces).split(separator: "@")
+        return parts.count == 2 && parts[1].contains(".") && !parts[1].hasSuffix(".")
+    }
+
+    func subscribe() {
+        telemetry.subscribe(email: email.trimmingCharacters(in: .whitespaces).lowercased()) { ok in subscribed = ok }
+    }
+
+    var feedbackDetail: String {
+        switch feedbackSent {
+        case true?: "Sent. Thank you."
+        case false?: "Couldn't send. Try again in a bit."
+        case nil: "Bugs, ideas, anything. Goes straight to the developer."
+        }
+    }
+
+    func writeFeedback() {
+        guard let text = Telemetry.textAlert(title: "Feedback", message: "What's working, what isn't, what you'd like.",
+                                             text: "", editable: true, button: "Send", cancel: "Cancel"),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        telemetry.sendFeedback(text, email: subscribed == true ? email : nil) { ok in feedbackSent = ok }
+    }
+
     var updateTitle: String {
         if let release = updater.available { return "Stash \(release.version) is out" }
         return "Stash \(updater.current)"

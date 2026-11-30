@@ -18,7 +18,10 @@ final class Updater: ObservableObject {
     /// Set after a check that found nothing newer, so Settings can say so.
     @Published private(set) var upToDate = false
     @Published var checksAutomatically: Bool {
-        didSet { defaults.set(checksAutomatically, forKey: "checksForUpdates") }
+        didSet {
+            defaults.set(checksAutomatically, forKey: "checksForUpdates")
+            Telemetry.shared.sharesUsage = checksAutomatically
+        }
     }
 
     let current: String
@@ -28,7 +31,7 @@ final class Updater: ObservableObject {
     private var timer: Timer?
 
     init(current: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
-         endpoint: URL = URL(string: "https://stash.paperknife.app/latest.json")!,
+         endpoint: URL = Updater.server.appendingPathComponent("latest.json"),
          target: URL = Bundle.main.bundleURL) {
         self.current = current
         self.endpoint = endpoint
@@ -57,7 +60,8 @@ final class Updater: ObservableObject {
     }
 
     func checkIfDue() {
-        guard checksAutomatically, defaults.string(forKey: "lastCheckDay") != Self.today() else { return }
+        guard defaults.string(forKey: "lastCheckDay") != Self.today() else { return }
+        guard checksAutomatically else { return }
         Task { @MainActor in await check(manual: false) }
     }
 
@@ -87,6 +91,7 @@ final class Updater: ObservableObject {
             if !manual {
                 defaults.set(Self.today(), forKey: "lastCheckDay")
                 defaults.set(false, forKey: "pendingNewInstall")
+                Telemetry.shared.sendDaily()
             }
             defaults.set(try JSONEncoder().encode(release), forKey: "latestRelease")
             available = Self.isNewer(release.version, than: current) ? release : nil
@@ -168,7 +173,7 @@ final class Updater: ObservableObject {
 
     // MARK: Helpers
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.urlCache = nil
@@ -208,12 +213,15 @@ final class Updater: ObservableObject {
         return f.string(from: Date())
     }
 
-    private static var osVersion: String {
+    /// stash.paperknife.app; STASH_SERVER points a test copy at a local server instead.
+    static let server = URL(string: ProcessInfo.processInfo.environment["STASH_SERVER"] ?? "https://stash.paperknife.app")!
+
+    static var osVersion: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         return "\(v.majorVersion).\(v.minorVersion)"
     }
 
-    private static var arch: String {
+    static var arch: String {
         #if arch(arm64)
         "arm64"
         #else
@@ -222,7 +230,7 @@ final class Updater: ObservableObject {
     }
 
     /// Homebrew keeps a Caskroom folder for the casks it installed.
-    private static var installedVia: String {
+    static var installedVia: String {
         let fm = FileManager.default
         let brew = ["/opt/homebrew/Caskroom/stash-clipboard", "/usr/local/Caskroom/stash-clipboard"]
         return brew.contains { fm.fileExists(atPath: $0) } ? "brew" : "dmg"

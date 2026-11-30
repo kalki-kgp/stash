@@ -40,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let store = Store()
     private lazy var history = History(store: store)
     private lazy var watcher = Watcher(store: store) { [weak self] in
+        Telemetry.shared.count(.captures)
+        Telemetry.shared.reach("first_capture")
         guard let self, self.panel.isVisible else { return }
         self.history.reload()
     }
@@ -54,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let shortcut = ShortcutSetting()
     private let updater = Updater()
     private var onboardingWindow: NSWindow?
+    private var setupOpenedAt: Date?
     private static let panelMargin: CGFloat = 24
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -76,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panelSize = panelHost.fittingSize
         watcher.start()
         let hotKey = HotKey { [weak self] in
+            Telemetry.shared.reach("shortcut_worked")
             self?.permissions.shortcutWorked = true
             self?.togglePanel(atCursor: true)
         }
@@ -83,7 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         hotKey.register(shortcut.current)
         shortcut.register = { hotKey.register($0) }
         shortcut.suspend = { hotKey.unregister() }
-        shortcut.onChange = { [weak self] in self?.permissions.shortcutWorked = false }
+        shortcut.onChange = { [weak self] in
+            Telemetry.shared.reach("shortcut_changed")
+            self?.permissions.shortcutWorked = false
+        }
 
         // First launch, or an update left Accessibility switched on for the old build only.
         let stalePaste = UserDefaults.standard.bool(forKey: "accessibilityGranted") && !AXIsProcessTrusted()
@@ -113,6 +120,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         #if STASH_TEST
         TestHook.install(app: self, history: history, watcher: watcher)
         #else
+        let telemetry = Telemetry.shared
+        telemetry.snapshot = { [weak self] in self?.usageSnapshot() ?? [:] }
+        if freshInstall {
+            telemetry.reach("installed")
+            if Permissions.maccyInstalled { telemetry.reach("maccy_found") }
+        }
         updater.start(freshInstall: freshInstall)
         #endif
     }
@@ -191,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openOnboarding), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Quit Stash", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Stash", action: #selector(quitFromMenu), keyEquivalent: "q").target = self
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
     }
@@ -202,6 +215,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func openOnboarding() { showOnboarding() }
 
     @objc private func installUpdate() { updater.install() }
+
+    @objc private func quitFromMenu() {
+        Telemetry.shared.count(.quits)
+        NSApp.terminate(nil)
+    }
+
+    /// The shape of this install right now, for the daily usage counts: sizes and switches only.
+    private func usageSnapshot() -> [String: Int] {
+        var info = store.summary()
+        info["pasteAllowed"] = AXIsProcessTrusted() ? 1 : 0
+        info["clipboardAllowed"] = permissions.clipboardAllowed ? 1 : 0
+        info["openAtLogin"] = SMAppService.mainApp.status == .enabled ? 1 : 0
+        info["customShortcut"] = shortcut.current == .standard ? 0 : 1
+        info["paused"] = watcher.isPaused ? 1 : 0
+        info["maccyInstalled"] = Permissions.maccyInstalled ? 1 : 0
+        info["checksUpdates"] = updater.checksAutomatically ? 1 : 0
+        return info
+    }
 
     @objc private func openFromMenu() { DispatchQueue.main.async { self.showPanel(atCursor: false) } }
 
@@ -227,6 +258,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func showOnboarding() {
         hidePanel()
         permissions.startWatching()
+        if !UserDefaults.standard.bool(forKey: "onboarded") {
+            Telemetry.shared.reach("setup_shown")
+            if setupOpenedAt == nil { setupOpenedAt = Date() }
+        }
         if onboardingWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
                                   styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -276,6 +311,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === onboardingWindow else { return }
+        if !UserDefaults.standard.bool(forKey: "onboarded") {
+            // Which steps were done when the person closed setup, and how long it took them.
+            permissions.refresh()
+            let secs = Int(Date().timeIntervalSince(setupOpenedAt ?? Date()))
+            let flags = ["paste=\(permissions.canPaste ? 1 : 0)", "clipboard=\(permissions.clipboardAllowed ? 1 : 0)",
+                         "login=\(permissions.login == .enabled ? 1 : 0)", "shortcut=\(permissions.shortcutWorked ? 1 : 0)",
+                         "secs=\(secs)"]
+            Telemetry.shared.reach("setup_closed", detail: flags.joined(separator: ","))
+        }
         UserDefaults.standard.set(true, forKey: "onboarded")
         permissions.stopWatching()
         shortcut.stopRecording()
@@ -289,6 +333,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func showPanel(atCursor: Bool) {
+        Telemetry.shared.count(.panelOpens)
+        Telemetry.shared.reach("first_open")
         hiding = false
         history.prepare()
         // The panel's size never changes, so it's measured once.

@@ -57,7 +57,10 @@ final class History: ObservableObject {
     /// Called when the panel closes. Rows (plain structs), the small thumbnails and the app icons stay
     /// warm so the next open draws without rebuilding them; only extra pages and the search reset.
     func release() {
-        if !query.isEmpty { query = "" }
+        if !query.isEmpty {
+            Telemetry.shared.count(.searches)
+            query = ""
+        }
         if pageSize != Self.page {
             pageSize = Self.page
             reload()
@@ -73,11 +76,17 @@ final class History: ObservableObject {
                               imageHash: content.imageHash)
         }
         store.touch(row.id)
+        Telemetry.shared.count(mode == .copy ? .copies : .pastes)
+        Telemetry.shared.reach(mode == .copy ? "first_copy" : "first_paste")
         onPick?()
         let finish = { [weak self] in
             self?.skipCapture?()
             guard mode != .copy else { return }
-            if AXIsProcessTrusted() { Self.pasteIntoFrontApp() } else { self?.needsPastePermission?() }
+            if AXIsProcessTrusted() { Self.pasteIntoFrontApp() } else {
+                Telemetry.shared.count(.pastesBlocked)
+                Telemetry.shared.reach("paste_blocked")
+                self?.needsPastePermission?()
+            }
         }
         guard content.imageHash != nil, !Capture.readsImages else {
             Paste.write(content)
@@ -123,6 +132,7 @@ final class History: ObservableObject {
     }
 
     func togglePin(_ row: Row) {
+        if !row.pinned { Telemetry.shared.count(.pins) }
         store.setPinned(row.id, !row.pinned)
         reload()
         selection = row.id
@@ -131,12 +141,14 @@ final class History: ObservableObject {
 
     func delete(_ row: Row) {
         let index = rows.firstIndex { $0.id == row.id } ?? 0
+        Telemetry.shared.count(.deletes)
         store.delete(row.id)
         reload()
         if !rows.isEmpty { selection = rows[min(index, rows.count - 1)].id }
     }
 
     func clear(includingPinned: Bool = false) {
+        Telemetry.shared.count(.clears)
         store.clear(includingPinned: includingPinned)
         reload()
     }

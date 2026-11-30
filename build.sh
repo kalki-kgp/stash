@@ -24,5 +24,7 @@ rm -rf "$OUT"
 cp Info.plist "$APP/Contents/Info.plist"
 [ -f Assets/AppIcon.icns ] && cp Assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp LICENSE "$APP/Contents/Resources/"
+# What Stash sends, for anyone (or any tool) inspecting the app.
+cp PRIVACY.md PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 codesign --force --sign - --identifier dev.kalki.stash "$APP"
 echo "built $PWD/$APP ($(lipo -archs "$APP/Contents/MacOS/Stash"))"

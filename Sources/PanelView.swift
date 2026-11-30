@@ -87,7 +87,10 @@ struct PanelView: View {
                 .transition(.softAppear)
             }
             ChromeCircleButton(symbol: "gearshape", help: "Settings") { history.openSettings?() }
-            ChromeCircleButton(symbol: "power", help: "Quit Stash") { NSApp.terminate(nil) }
+            ChromeCircleButton(symbol: "power", help: "Quit Stash") {
+                Telemetry.shared.count(.quits)
+                NSApp.terminate(nil)
+            }
         }
     }
 

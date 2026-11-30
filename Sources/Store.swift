@@ -170,6 +170,17 @@ final class Store {
         }
     }
 
+    /// Sizes for the anonymous usage counts: how many items, of which kinds, how many pinned.
+    func summary() -> [String: Int] {
+        queue.sync {
+            let stmt = prepare("SELECT count(*), coalesce(sum(kind = 1), 0), coalesce(sum(kind = 2), 0), coalesce(sum(pinned), 0) FROM items")
+            defer { sqlite3_finalize(stmt) }
+            guard sqlite3_step(stmt) == SQLITE_ROW else { return [:] }
+            return ["items": Int(sqlite3_column_int64(stmt, 0)), "images": Int(sqlite3_column_int64(stmt, 1)),
+                    "files": Int(sqlite3_column_int64(stmt, 2)), "pinned": Int(sqlite3_column_int64(stmt, 3))]
+        }
+    }
+
     /// Marks an item as just used, so it comes back to the top.
     func touch(_ id: Int64) {
         queue.sync {
