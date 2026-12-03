@@ -97,7 +97,7 @@ final class History: ObservableObject {
         // Stash doesn't record its own paste.
         holdCapture?(true)
         DispatchQueue.global(qos: .userInitiated).async {
-            _ = ImageWorker.paste(row.id)
+            _ = ImageWorker.paste(row.id, hasFiles: !content.files.isEmpty)
             DispatchQueue.main.async {
                 self.holdCapture?(false)
                 finish()

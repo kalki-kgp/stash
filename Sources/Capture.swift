@@ -69,11 +69,7 @@ enum Capture {
     static func storeImage(_ data: Data) -> (hash: String, size: CGSize)? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              let pixels = image.dataProvider?.data as Data? else { return nil }
-        var hasher = SHA256()
-        hasher.update(data: Data("\(image.width)x\(image.height)".utf8))
-        hasher.update(data: pixels)
-        let hash = hasher.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
+              let hash = pixelHash(image) else { return nil }
         let size = CGSize(width: image.width, height: image.height)
 
         let full = Store.imageURL(hash)
@@ -92,6 +88,23 @@ enum Capture {
             }
         }
         return (hash, size)
+    }
+
+    /// Identity of a picture by its pixels, whatever file format carried it.
+    static func pixelHash(_ image: CGImage) -> String? {
+        guard let pixels = image.dataProvider?.data as Data? else { return nil }
+        var hasher = SHA256()
+        hasher.update(data: Data("\(image.width)x\(image.height)".utf8))
+        hasher.update(data: pixels)
+        return hasher.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The pixel hash of an image file or image data; nil if it isn't a complete picture. A file still
+    /// being written can decode as a partial picture, so its status must say it's complete.
+    static func pixelHash(of source: CGImageSource?) -> String? {
+        guard let source, CGImageSourceGetStatus(source) == .statusComplete,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        return pixelHash(image)
     }
 
     private static func write(_ image: CGImage, to url: URL, quality: Double) -> Bool {
@@ -132,6 +145,15 @@ final class Watcher {
     /// Drops the next copy only (Maccy's ⌥⇧-click on the menu bar icon).
     var ignoreNext = false
 
+    /// Records a clipboard write Stash made and saved itself (a screenshot it copied), so the poll
+    /// doesn't capture it a second time.
+    func markOwnCopy(_ change: Int) {
+        if NSPasteboard.general.changeCount == change { lastChange = change }
+    }
+
+    /// Tells the app an item was saved outside the clipboard poll.
+    func didSave() { onChange() }
+
     private func poll() {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != lastChange, !isHeld else { return }
@@ -156,6 +178,7 @@ enum ImageWorker {
     static let captureFlag = "--capture-image"
     static let importFlag = "--import-maccy"
     static let pasteFlag = "--paste"
+    static let copyFileFlag = "--copy-image-file"
 
     /// Stores the image on the general pasteboard, provided it's still the copy with this change count.
     static func captureFromPasteboard(changeCount: Int) -> (hash: String, size: CGSize)? {
@@ -173,22 +196,100 @@ enum ImageWorker {
 
     /// Puts an item with a picture on the clipboard from a child: the image is decoded and the PNG and
     /// TIFF written there, so they stay pasteable even if Stash quits. Returns the new change count.
-    static func paste(_ id: Int64) -> Int? {
-        runChild([pasteFlag, String(id)]).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    /// With `hasFiles`, the child stays until the clipboard shows the item's file link.
+    static func paste(_ id: Int64, hasFiles: Bool) -> Int? {
+        runChild([pasteFlag, String(id)], confirm: { line in
+            if hasFiles, let change = Int(line) { waitForFileLink(change: change, url: nil) }
+        }).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    private static func runChild(_ arguments: [String]) -> String? {
+    enum CopyResult: Equatable {
+        /// On the clipboard and stored: the change count it made, the picture's hash and size.
+        case copied(change: Int, hash: String, size: CGSize)
+        /// The clipboard already holds this exact picture (a screenshot app copied it as it saved it).
+        case alreadyOnClipboard
+        /// Not a complete picture (yet): a file still being written, or not an image at all.
+        case unreadable
+    }
+
+    /// Puts a screenshot file on the clipboard from a child, file link and picture, the way screenshot
+    /// apps do, and stores the picture.
+    static func copyImageFile(_ path: String) -> CopyResult {
+        let url = URL(fileURLWithPath: path).absoluteString
+        let output = runChild([copyFileFlag, path], confirm: { line in
+            if let change = line.split(separator: " ").first.flatMap({ Int($0) }) { waitForFileLink(change: change, url: url) }
+        })
+        guard let output else { return .unreadable }
+        let parts = output.split(whereSeparator: \.isWhitespace)
+        if parts == ["same"] { return .alreadyOnClipboard }
+        guard parts.count == 4, let change = Int(parts[0]), let width = Double(parts[2]), let height = Double(parts[3]) else { return .unreadable }
+        return .copied(change: change, hash: String(parts[1]), size: CGSize(width: width, height: height))
+    }
+
+    /// Runs a copy of Stash and returns what it printed. A child that writes the clipboard prints its
+    /// result and then stays alive until `confirm` returns: macOS finishes registering a file link
+    /// in the writing process after the write call returns, and a process that exits before that
+    /// loses the link (the picture survives, the file doesn't). The parent, a different process,
+    /// can see when the clipboard really holds it; the child exits once it has been told so.
+    private static func runChild(_ arguments: [String], confirm: ((String) -> Void)? = nil) -> String? {
         guard let executable = Bundle.main.executableURL else { return nil }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
-        let out = Pipe()
+        let out = Pipe(), into = Pipe()
         process.standardOutput = out
+        process.standardInput = into
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return nil }
-        let output = out.fileHandleForReading.readDataToEndOfFile()
+        var output = Data()
+        if let confirm {
+            // Read up to the first line: the child's result, printed before it waits.
+            let reader = out.fileHandleForReading
+            while !output.contains(UInt8(ascii: "\n")) {
+                let chunk = reader.availableData
+                if chunk.isEmpty { break }
+                output.append(chunk)
+            }
+            if process.isRunning || !output.isEmpty {
+                confirm(String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        // Closing its stdin is the child's signal to exit (and an exit of ours closes it too).
+        try? into.fileHandleForWriting.close()
+        output.append(out.fileHandleForReading.readDataToEndOfFile())
         process.waitUntilExit()
         return process.terminationStatus == 0 ? String(decoding: output, as: UTF8.self) : nil
+    }
+
+    /// Returns once the clipboard, read from this process, carries a file link (`url`, if given) for
+    /// the write with this change count, or something else has been copied since. The 5 s limit only
+    /// ends a wait for a link that never comes; a normal write shows it as soon as macOS has it.
+    private static func waitForFileLink(change: Int, url: String?) {
+        let pasteboard = NSPasteboard.general
+        let limit = Date().addingTimeInterval(5)
+        var checks = 0
+        while Date() < limit {
+            checks += 1
+            guard pasteboard.changeCount == change else { lastWait = "other copy after \(checks) checks"; return }
+            // Asking for the data (not just the type list) goes to the pasteboard server each time.
+            if let link = pasteboard.pasteboardItems?.first?.string(forType: .fileURL), url == nil || link == url {
+                lastWait = "link seen after \(checks) checks"
+                return
+            }
+            usleep(5_000)
+        }
+        lastWait = "gave up after \(checks) checks"
+    }
+
+    /// How the last wait for a file link ended, for test builds to report.
+    private(set) static var lastWait = ""
+
+    /// The child's side of `runChild(confirm:)`: hand over the result, then wait for the parent.
+    private static func finish(_ result: String) -> Never {
+        print(result)
+        fflush(stdout)
+        _ = FileHandle.standardInput.readDataToEndOfFile()
+        exit(0)
     }
 
     /// The child's side, checked first thing in `main`.
@@ -211,8 +312,20 @@ enum ImageWorker {
         case pasteFlag:
             guard args.count == 3, let id = Int64(args[2]), let content = Store().content(id) else { exit(1) }
             Paste.write(content)
-            print(NSPasteboard.general.changeCount)
-            exit(0)
+            finish(String(NSPasteboard.general.changeCount))
+        case copyFileFlag:
+            guard args.count == 3 else { exit(1) }
+            let url = URL(fileURLWithPath: args[2])
+            guard let fileHash = Capture.pixelHash(of: CGImageSourceCreateWithURL(url as CFURL, nil)) else { exit(1) }
+            // A screenshot app that copies as it saves already put this picture on the clipboard.
+            let clipboard = NSPasteboard.general.pasteboardItems?.first
+            if let data = clipboard?.data(forType: .png) ?? clipboard?.data(forType: .tiff),
+               Capture.pixelHash(of: CGImageSourceCreateWithData(data as CFData, nil)) == fileHash {
+                print("same")
+                exit(0)
+            }
+            guard let png = Paste.writeImageFile(url), let stored = Capture.storeImage(png) else { exit(1) }
+            finish("\(NSPasteboard.general.changeCount) \(stored.hash) \(Int(stored.size.width)) \(Int(stored.size.height))")
         default:
             return
         }

@@ -210,7 +210,7 @@ Scripts/make-dmg.sh        # dist/Stash-<version>.dmg
 
 `./build.sh` makes one universal app for Apple silicon and Intel; `ARCHS=arm64 ./build.sh` builds only one slice, for quicker local builds. On Apple silicon, `ARCH=x86_64 ./test.sh` runs the tests as Intel code through Rosetta.
 
-`./build.sh test` adds a hook that `Tests/e2e/run.py` uses to drive the real app through the system clipboard.
+`./build.sh test` adds a hook that `Tests/e2e/run.py` uses to drive the real app through the system clipboard. `Tests/e2e/screenshots.py` runs the worst cases for copying new screenshots and for picking pictures whose file is gone (two at once, bursts, half-written files, late tags, screenshot apps that copy too, the folder changing, lost file links); it saves your clipboard first and puts it back. `PICKS=500` repeats the paste check more times.
 
 ## Credits
 

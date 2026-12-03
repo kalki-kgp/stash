@@ -9,18 +9,84 @@ import UniformTypeIdentifiers
 /// memory and stays pasteable after Stash quits.
 enum Paste {
     static func write(_ content: Content, to pasteboard: NSPasteboard = .general) {
+        let picture = content.imageHash.flatMap { imageData(at: Store.imageURL($0)) }
+        var text = content.text
+        // A picture whose file is gone (a screenshot tool's temp file, a deleted screenshot) gets a
+        // fresh PNG, so apps that take the file (Finder, chat apps, Terminal) still get one.
+        let files = content.files.map { file in
+            guard let picture, let hash = content.imageHash, let url = URL(string: file), url.isFileURL,
+                  !FileManager.default.fileExists(atPath: url.path),
+                  let copy = exportPNG(picture.png, hash: hash, name: url.lastPathComponent) else { return file }
+            if text == url.path { text = copy.path }
+            return copy.absoluteString
+        }
+        write(text: text, rtf: content.rtf, html: content.html, picture: picture, files: files, to: pasteboard)
+    }
+
+    /// Puts a screenshot file on the clipboard the way screenshot apps do: the file and its picture.
+    /// Returns the PNG written, or nil when the file can't be read as an image (yet).
+    @discardableResult
+    static func writeImageFile(_ url: URL, to pasteboard: NSPasteboard = .general) -> Data? {
+        guard let picture = imageData(at: url) else { return nil }
+        write(text: nil, rtf: nil, html: nil, picture: picture, files: [url.absoluteString], to: pasteboard)
+        return picture.png
+    }
+
+    /// Where pictures whose original file is gone are written as PNGs when picked. Re-created on each
+    /// pick if missing, and cleared after a week (`removeOldExports`).
+    static let exportDirectory: URL = {
+        if let home = ProcessInfo.processInfo.environment["STASH_HOME"] {
+            return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent("Pasted", isDirectory: true)
+        }
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("dev.kalki.stash/Pasted", isDirectory: true)
+    }()
+
+    /// Writes the PNG once per picture, keeping the original file's name so it reads right where it lands.
+    static func exportPNG(_ png: Data, hash: String, name: String) -> URL? {
+        let base = (name as NSString).deletingPathExtension
+        let url = exportDirectory.appendingPathComponent(hash, isDirectory: true)
+            .appendingPathComponent((base.isEmpty ? "Image" : base) + ".png")
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            // Marks it as used, so the weekly clean-up counts from the last pick.
+            try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+            return url
+        }
+        do {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try png.write(to: url, options: .atomic)
+            return url
+        } catch { return nil }
+    }
+
+    /// Deletes exported PNGs not picked for a week; picking the item again writes a new one.
+    static func removeOldExports(olderThan age: TimeInterval = 7 * 24 * 3600) {
+        let fm = FileManager.default
+        let cutoff = Date().addingTimeInterval(-age)
+        for folder in (try? fm.contentsOfDirectory(at: exportDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            let fresh = files.contains {
+                ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > cutoff
+            }
+            if !fresh { try? fm.removeItem(at: folder) }
+        }
+    }
+
+    private static func write(text: String?, rtf: Data?, html: Data?, picture: (png: Data, tiff: Data)?,
+                              files: [String], to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
         let item = NSPasteboardItem()
-        if let text = content.text { item.setString(text, forType: .string) }
-        if let rtf = content.rtf { item.setData(rtf, forType: .rtf) }
-        if let html = content.html { item.setData(html, forType: .html) }
-        if let hash = content.imageHash, let picture = imageData(at: Store.imageURL(hash)) {
+        if let text { item.setString(text, forType: .string) }
+        if let rtf { item.setData(rtf, forType: .rtf) }
+        if let html { item.setData(html, forType: .html) }
+        if let picture {
             item.setData(picture.png, forType: .png)
             item.setData(picture.tiff, forType: .tiff)
         }
         // Several copied files are several pasteboard items, one file link each.
         var extra: [NSPasteboardItem] = []
-        for (index, file) in content.files.enumerated() {
+        for (index, file) in files.enumerated() {
             if index == 0 {
                 item.setString(file, forType: .fileURL)
             } else {

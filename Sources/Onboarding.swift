@@ -168,6 +168,7 @@ struct OnboardingView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var shortcut: ShortcutSetting
     @ObservedObject var updater: Updater
+    @ObservedObject var screenshots: Screenshots
     @ObservedObject var telemetry = Telemetry.shared
     @State private var email = UserDefaults.standard.string(forKey: "subscribedEmail") ?? ""
     @State private var subscribed: Bool? = UserDefaults.standard.string(forKey: "subscribedEmail") != nil ? true : nil
@@ -292,8 +293,24 @@ struct OnboardingView: View {
                 }
             } }
 
-            // Setup is about getting Stash working; updates wait for Settings too.
+            // Setup is about getting Stash working; screenshots and updates wait for Settings.
             if !isFirstRun {
+                ChromeSection(title: "Screenshots") { ChromeCard {
+                    ChromeRow(title: "Copy new screenshots", detail: screenshotDetail) {
+                        IconTile(symbol: "camera.viewfinder", hue: 2)
+                    } control: {
+                        HStack(spacing: 8) {
+                            if screenshots.isEnabled && screenshots.blocked {
+                                ChromeTextButton(symbol: "lock.open.fill", title: "Open Settings",
+                                                 help: "Allow Stash in Files & Folders") {
+                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
+                                }
+                            }
+                            SettingsSwitch(isOn: $screenshots.isEnabled)
+                        }
+                    }
+                } }
+
                 ChromeSection(title: "Updates") { ChromeCard {
                     ChromeRow(title: "Check for updates", detail: "Once a day, with anonymous usage counts.") {
                         IconTile(symbol: "arrow.triangle.2.circlepath", hue: 6)
@@ -360,6 +377,15 @@ struct OnboardingView: View {
 }
 
 extension OnboardingView {
+    var screenshotDetail: String {
+        guard let folder = screenshots.folder else { return "Your screenshots already go to the clipboard." }
+        let name = folder.path == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop").path
+            ? "the Desktop" : folder.lastPathComponent
+        if !screenshots.isEnabled { return "Off. Screenshots are only saved to \(name)." }
+        if screenshots.blocked { return "Stash can't open \(name). Turn it on for Stash in Files & Folders." }
+        return "Puts each screenshot saved to \(name) on the clipboard, so it's in your history."
+    }
+
     var subscribeDetail: String {
         switch subscribed {
         case true?: "You'll hear about Stash updates and new apps from its developer."

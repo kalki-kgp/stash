@@ -211,8 +211,63 @@ if let shotItem {
         try? FileManager.default.removeItem(at: shotFile)
         Paste.write(store.content(savedShot.id)!, to: pb)
         check(pb.data(forType: .png) != nil, "the picture still pastes after the original file is deleted")
+        // The dead link is swapped for a fresh PNG of the picture, so file-taking apps get a file.
+        let link = pb.string(forType: .fileURL).flatMap(URL.init(string:))
+        check(link != nil && link != shotFile && FileManager.default.fileExists(atPath: link!.path),
+              "a deleted file's link is replaced by one to a file that exists (\(link?.path ?? "none"))")
+        check(link?.lastPathComponent == "Screenshot_test.png", "the new file keeps the original name")
+        check(link?.path.hasPrefix(Paste.exportDirectory.path) == true, "and lives in Stash's export folder")
+        check(link.flatMap { NSBitmapImageRep(data: (try? Data(contentsOf: $0)) ?? Data()) }?.pixelsWide == 1600,
+              "the new file is the full-size picture")
+        check(pb.string(forType: .string) == link?.path, "text that was the old path now names the new file")
+        Paste.write(store.content(savedShot.id)!, to: pb)
+        check(pb.string(forType: .fileURL).flatMap(URL.init(string:)) == link, "picking again reuses the same file")
+        // Week-old exports are cleared; picking writes them again.
+        try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-8 * 86400)], ofItemAtPath: link!.path)
+        Paste.removeOldExports()
+        check(!FileManager.default.fileExists(atPath: link!.path), "exports unused for a week are removed")
+        Paste.write(store.content(savedShot.id)!, to: pb)
+        check(FileManager.default.fileExists(atPath: link!.path), "and picking the item writes it again")
+        Paste.removeOldExports()
+        check(FileManager.default.fileExists(atPath: link!.path), "fresh exports are kept")
     }
 }
+// A gone file with no picture keeps its link: there's nothing to rebuild it from.
+Paste.write(Content(kind: .file, text: nil, rtf: nil, html: nil, files: ["file:///tmp/stash-gone-\(getpid()).txt"], imageHash: nil), to: pb)
+check(pb.string(forType: .fileURL) == "file:///tmp/stash-gone-\(getpid()).txt", "a gone file without a picture keeps its link")
+
+section("screenshots: copying a saved screenshot")
+let savedPNG = Store.directory.appendingPathComponent("Screenshot 2026-12-03 at 4.42.34\u{202F}PM.png")
+try! pngData.write(to: savedPNG)
+check(Paste.writeImageFile(savedPNG, to: pb) != nil, "a screenshot file is copied")
+check(pb.string(forType: .fileURL) == savedPNG.absoluteString, "with its file link")
+check(pb.data(forType: .png).flatMap { NSBitmapImageRep(data: $0) }?.pixelsWide == 1600, "and its picture as PNG")
+check(pb.data(forType: .tiff) != nil, "and TIFF")
+let copiedShot = Capture.item(from: Capture.read(pb)!, app: nil)
+check(copiedShot?.kind == .file && copiedShot?.imageHash != nil, "Stash saves it as the file with its picture")
+let notImage = Store.directory.appendingPathComponent("notes.png")
+try! Data("not a picture".utf8).write(to: notImage)
+check(Paste.writeImageFile(notImage, to: pb) == nil, "a file that isn't a picture (or is half-written) isn't copied")
+
+section("screenshots: where macOS saves them")
+let desktop = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop").path
+check(Screenshots.folder(target: nil, location: nil)?.path == desktop, "nothing set → Desktop")
+check(Screenshots.folder(target: "file", location: nil)?.path == desktop, "file, no location → Desktop")
+check(Screenshots.folder(target: "clipboard", location: "~/Pictures") == nil, "clipboard → nothing to watch")
+for target in ["preview", "mail", "messages"] { check(Screenshots.folder(target: target, location: nil) == nil, "\(target) → nothing to watch") }
+check(Screenshots.folder(target: "file", location: Store.directory.path)?.path == Store.directory.standardizedFileURL.path, "custom folder is used")
+check(Screenshots.folder(target: "file", location: "~/Pictures")?.path == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures").path,
+      "~ is expanded")
+check(Screenshots.folder(target: "file", location: "/no/such/folder/\(getpid())")?.path == desktop, "a folder that's gone → Desktop")
+
+section("screenshots: telling them apart")
+let tagged = Store.directory.appendingPathComponent("anything.png")
+try! pngData.write(to: tagged)
+check(Screenshots.isScreenshot(tagged.path) == false, "a plain picture isn't a screenshot")
+let plistTrue = try! PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0)
+_ = plistTrue.withUnsafeBytes { setxattr(tagged.path, "com.apple.metadata:kMDItemIsScreenCapture", $0.baseAddress, plistTrue.count, 0, 0) }
+check(Screenshots.isScreenshot(tagged.path) == true, "the kMDItemIsScreenCapture tag marks a screenshot, whatever its name")
+try? FileManager.default.removeItem(at: tagged); try? FileManager.default.removeItem(at: savedPNG); try? FileManager.default.removeItem(at: notImage)
 Paste.write(Content(kind: .file, text: nil, rtf: nil, html: nil, files: files.files, imageHash: nil), to: pb)
 check((pb.readObjects(forClasses: [NSURL.self]) as? [URL])?.map(\.path) == ["/tmp/a.txt", "/tmp/b c.txt"], "files paste back as file URLs")
 pb.releaseGlobally()
