@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 OUT=$(mktemp -d)
 ARCH="${ARCH:-$(uname -m)}"
 swiftc -O -swift-version 5 -target "$ARCH-apple-macosx26.0" -framework AppKit -lsqlite3 \
-    Sources/Store.swift Sources/Capture.swift Sources/Paste.swift Tests/main.swift -o "$OUT/stash-tests"
+    Sources/Store.swift Sources/Capture.swift Sources/Paste.swift Sources/Screenshots.swift Tests/main.swift -o "$OUT/stash-tests"
 export STASH_HOME="$OUT/home"
 if [ "$1" = leaks ]; then
     MallocStackLogging=1 leaks --atExit -- "$OUT/stash-tests" | tail -25

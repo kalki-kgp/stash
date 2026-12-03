@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let permissions = Permissions()
     private let shortcut = ShortcutSetting()
     private let updater = Updater()
+    private let screenshots = Screenshots()
     private var onboardingWindow: NSWindow?
     private var setupOpenedAt: Date?
     private static let panelMargin: CGFloat = 24
@@ -78,6 +79,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panelHost.layoutSubtreeIfNeeded()
         panelSize = panelHost.fittingSize
         watcher.start()
+        screenshots.copy = { [weak self] url in
+            guard let self else { return false }
+            // The clipboard poll holds off: two displays give two screenshots at once, and the second
+            // copy would replace the first before a poll saw it. Each is saved here instead.
+            let app: String? = DispatchQueue.main.sync {
+                self.watcher.isHeld = true
+                return NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            }
+            // In a child, like pasting a picture, so the decoded image never sits in Stash's memory.
+            let result = ImageWorker.copyImageFile(url.path)
+            if case let .copied(_, hash, size) = result {
+                self.store.save(NewItem(kind: .file, text: nil, rtf: nil, html: nil, files: [url.absoluteString],
+                                        imageHash: hash, imageSize: size, app: app))
+            }
+            DispatchQueue.main.sync {
+                if case let .copied(change, _, _) = result {
+                    self.watcher.markOwnCopy(change)
+                    self.watcher.didSave()
+                }
+                self.watcher.isHeld = false
+            }
+            return result != .unreadable
+        }
+        screenshots.start()
+        DispatchQueue.global(qos: .background).async { Paste.removeOldExports() }
         let hotKey = HotKey { [weak self] in
             Telemetry.shared.reach("shortcut_worked")
             self?.permissions.shortcutWorked = true
@@ -118,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
 
         #if STASH_TEST
-        TestHook.install(app: self, history: history, watcher: watcher)
+        TestHook.install(app: self, history: history, watcher: watcher, screenshots: screenshots)
         #else
         let telemetry = Telemetry.shared
         telemetry.snapshot = { [weak self] in self?.usageSnapshot() ?? [:] }
@@ -270,7 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.title = "Stash Settings"
-            let root = OnboardingView(permissions: permissions, shortcut: shortcut, updater: updater) { [weak window] in window?.close() }
+            let root = OnboardingView(permissions: permissions, shortcut: shortcut, updater: updater, screenshots: screenshots) { [weak window] in window?.close() }
                 // Rows come and go (Quit Maccy removes one), so the window follows the content's
                 // height, keeping its top edge in place.
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { [weak window] height in

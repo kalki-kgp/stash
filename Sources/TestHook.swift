@@ -6,10 +6,10 @@ import AppKit
 enum TestHook {
     private static var token: NSObjectProtocol?
 
-    static func install(app: AppDelegate, history: History, watcher: Watcher) {
+    static func install(app: AppDelegate, history: History, watcher: Watcher, screenshots: Screenshots) {
         token = DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("dev.kalki.stash.test"), object: nil, queue: .main
-        ) { [weak app, weak history] note in
+        ) { [weak app, weak history, weak screenshots] note in
             guard let app, let history, let command = note.object as? String else { return }
             let parts = command.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
             let window = app.panelWindow
@@ -50,6 +50,25 @@ enum TestHook {
             case "import": app.permissionsForTest.importMaccy()
             case "hover": history.hoverArmed = true
             case "pause": watcher.isPaused = parts[1] == "1"
+            // screenshotfolder:<path> watches that folder instead of the real setting; empty goes back.
+            case "screenshotfolder":
+                let path = parts.dropFirst().joined(separator: ":")
+                Screenshots.testFolder = path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true)
+                screenshots?.update()
+            case "screenshots": screenshots?.isEnabled = parts[1] == "1"
+            // pasteitem:<id>:<1 if it has files>:<file to write when done> runs the paste helper the way
+            // picking an item with a picture does, off the main thread.
+            case "pasteitem":
+                let id = Int64(parts[1]) ?? 0, hasFiles = parts[2] == "1", done = parts[3]
+                watcher.isHeld = true
+                DispatchQueue.global().async {
+                    let change = ImageWorker.paste(id, hasFiles: hasFiles)
+                    DispatchQueue.main.async {
+                        watcher.skipCurrent()
+                        watcher.isHeld = false
+                        try? Data("\(change ?? -1) \(ImageWorker.lastWait)".utf8).write(to: URL(fileURLWithPath: done))
+                    }
+                }
             case "ignorenext": watcher.ignoreNext = true
             case "dump":
                 let selected = history.rows.firstIndex { $0.id == history.selection }
@@ -63,6 +82,8 @@ enum TestHook {
                     "hotKey": app.hotKeyRegistered,
                     "openMs": app.lastOpenMs,
                     "shortcut": app.shortcutForTest.current.display,
+                    "screenshotFolder": screenshots?.folder?.path ?? "",
+                    "screenshotsBlocked": screenshots?.blocked ?? false,
                     "shortcutProblem": app.shortcutForTest.problem ?? "",
                     "recording": app.shortcutForTest.isRecording,
                     "setup": [
