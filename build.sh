@@ -12,7 +12,7 @@ OUT=$(mktemp -d)
 # Each slice compiles in parallel; a failure in either stops the build.
 PIDS=""
 for ARCH in $ARCHS; do
-    swiftc -O $FLAGS -swift-version 5 -parse-as-library -target "$ARCH-apple-macosx26.0" \
+    swiftc -O $FLAGS -swift-version 5 -parse-as-library -target "$ARCH-apple-macosx14.0" \
         -framework SwiftUI -framework AppKit -framework Carbon -lsqlite3 \
         -module-cache-path "$OUT/cache-$ARCH" \
         Sources/*.swift -o "$OUT/Stash-$ARCH" &

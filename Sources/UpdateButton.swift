@@ -68,9 +68,15 @@ struct UpdateButton: View {
             }
             .padding(1)
         case .installing:
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(Chrome.inlineIconFont)
-                .symbolEffect(.rotate, options: .repeating)
+            if #available(macOS 15.0, *) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(Chrome.inlineIconFont)
+                    .symbolEffect(.rotate, options: .repeating)
+            } else {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(Chrome.inlineIconFont)
+                    .symbolEffect(.pulse, options: .repeating)
+            }
         case .restarting:
             Image(systemName: "checkmark.circle.fill")
                 .font(Chrome.inlineIconFont)
