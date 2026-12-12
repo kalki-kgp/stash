@@ -31,7 +31,7 @@ struct PanelView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 38)
-        .glassEffect(.regular, in: Capsule(style: .continuous))
+        .chromeGlass(in: Capsule(style: .continuous), tinted: false)
     }
 
     @ViewBuilder

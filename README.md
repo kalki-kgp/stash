@@ -30,7 +30,7 @@ Same history, two apps:
 
 ## Install
 
-**Needs:** macOS 26 (Tahoe) or later. One download runs natively on both Apple silicon and Intel Macs.
+**Needs:** macOS 14 (Sonoma) or later. On macOS 26 it uses Liquid Glass; earlier versions get the standard frosted look. One download runs natively on both Apple silicon and Intel Macs.
 
 **With Homebrew:**
 
@@ -56,6 +56,8 @@ macOS shows **"Stash" Not Opened** ("Apple could not verify 'Stash' is free of m
 4. Click **Open Anyway** again in the dialog and enter your password or use Touch ID.
 
 You only do this once. After that Stash opens like any other app.
+
+On macOS 14 (Sonoma) there's a shorter way: in Applications, right-click **Stash**, choose **Open**, then click **Open** in the dialog.
 
 <details>
 <summary>Prefer Terminal?</summary>
@@ -200,7 +202,7 @@ tccutil reset Accessibility dev.kalki.stash
 
 ## Build from source
 
-Needs macOS 26 and the Command Line Tools (Xcode not required).
+Needs the macOS 26 SDK (it builds for macOS 14 and later) and the Command Line Tools (Xcode not required).
 
 ```sh
 ./build.sh                 # builds Stash.app

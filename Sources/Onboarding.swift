@@ -5,9 +5,30 @@ import SwiftUI
 
 /// What Stash needs from macOS, re-read every second while the setup window is open so each row
 /// flips as soon as the user flips the switch in System Settings.
+/// Whether Stash may read what other apps put on the clipboard. macOS 26 added a privacy switch
+/// for this; on older systems there is nothing to allow.
+enum ClipboardAccess: Equatable {
+    case notAsked, alwaysAllow, ask, alwaysDeny
+
+    static var isGated: Bool {
+        if #available(macOS 26.0, *) { return true }
+        return false
+    }
+
+    static var current: ClipboardAccess {
+        guard #available(macOS 26.0, *) else { return .alwaysAllow }
+        switch NSPasteboard.general.accessBehavior {
+        case .alwaysAllow: return .alwaysAllow
+        case .ask: return .ask
+        case .alwaysDeny: return .alwaysDeny
+        default: return .notAsked
+        }
+    }
+}
+
 final class Permissions: ObservableObject {
     @Published private(set) var canPaste = AXIsProcessTrusted()
-    @Published private(set) var clipboard = NSPasteboard.general.accessBehavior
+    @Published private(set) var clipboard = ClipboardAccess.current
     @Published private(set) var login = SMAppService.mainApp.status
     @Published private(set) var maccyRunning = false
     @Published var shortcutWorked = false
@@ -33,7 +54,7 @@ final class Permissions: ObservableObject {
     static let maccyID = "org.p0deje.Maccy"
 
     var clipboardAllowed: Bool {
-        clipboard == .alwaysAllow || (clipboard == .default && probedClipboard)
+        clipboard == .alwaysAllow || (clipboard == .notAsked && probedClipboard)
     }
 
     /// Re-checks every second, the moment macOS announces an accessibility change, and whenever the
@@ -71,7 +92,7 @@ final class Permissions: ObservableObject {
         canPaste = AXIsProcessTrusted()
         let stuck = !canPaste && pasteRequestedAt.map { Date().timeIntervalSince($0) > 6 } == true
         if stuck != pasteLooksStuck { pasteLooksStuck = stuck }
-        clipboard = NSPasteboard.general.accessBehavior
+        clipboard = ClipboardAccess.current
         login = SMAppService.mainApp.status
         let telemetry = Telemetry.shared
         if canPaste { telemetry.reach("paste_granted") }
@@ -212,18 +233,20 @@ struct OnboardingView: View {
                     }
                 }
                 ChromeRowDivider(inset: 50)
-                ChromeRow(title: "Read the clipboard", detail: "Saves each copy as you make it.") {
-                    IconTile(symbol: "doc.on.clipboard.fill", hue: 0)
-                } control: {
-                    if permissions.clipboardAllowed { Granted() } else {
-                        ChromeTextButton(symbol: "lock.open.fill",
-                                         title: permissions.clipboard == .default ? "Allow" : "Open Settings",
-                                         help: "Allow Stash to read what you copy") {
-                            permissions.allowClipboard()
+                if ClipboardAccess.isGated {
+                    ChromeRow(title: "Read the clipboard", detail: "Saves each copy as you make it.") {
+                        IconTile(symbol: "doc.on.clipboard.fill", hue: 0)
+                    } control: {
+                        if permissions.clipboardAllowed { Granted() } else {
+                            ChromeTextButton(symbol: "lock.open.fill",
+                                             title: permissions.clipboard == .notAsked ? "Allow" : "Open Settings",
+                                             help: "Allow Stash to read what you copy") {
+                                permissions.allowClipboard()
+                            }
                         }
                     }
+                    ChromeRowDivider(inset: 50)
                 }
-                ChromeRowDivider(inset: 50)
                 ChromeRow(title: "Open at login",
                           detail: permissions.login == .requiresApproval
                               ? "Turn Stash on in Login Items to finish."

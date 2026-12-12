@@ -56,11 +56,47 @@ enum Chrome {
 
 extension View {
     func chromeGlassCapsule() -> some View {
-        glassEffect(.regular.tint(Chrome.glassTint.opacity(0.3)).interactive(), in: Capsule(style: .continuous))
+        chromeGlass(in: Capsule(style: .continuous))
     }
 
     func chromeGlassCircle() -> some View {
-        glassEffect(.regular.tint(Chrome.glassTint.opacity(0.3)).interactive(), in: Circle())
+        chromeGlass(in: Circle())
+    }
+
+    /// Liquid Glass on macOS 26; before that, the system's frosted material in the same shape.
+    /// `tinted` adds Stash's tint and the interactive press response used on controls.
+    @ViewBuilder
+    func chromeGlass<S: Shape>(in shape: S, tinted: Bool = true) -> some View {
+        if #available(macOS 26.0, *) {
+            if tinted {
+                glassEffect(.regular.tint(Chrome.glassTint.opacity(0.3)).interactive(), in: shape)
+            } else {
+                glassEffect(.regular, in: shape)
+            }
+        } else {
+            background {
+                FrostedBackground(material: .hudWindow)
+                    .overlay { Chrome.glassTint.opacity(tinted ? 0.12 : 0) }
+                    .clipShape(shape)
+            }
+        }
+    }
+}
+
+/// The pre-Tahoe stand-in for Liquid Glass: a behind-window blur, since Stash's windows are clear.
+struct FrostedBackground: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.material = material
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
     }
 }
 
@@ -72,11 +108,18 @@ struct WindowGlass: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Chrome.windowCornerRadius, style: .continuous)
         let isDark = colorScheme == .dark
-        shape
-            .fill(.clear)
-            .glassEffect(in: shape)
+        surface(shape)
             .overlay { shape.fill(isDark ? Color.black : Color.white).opacity(isDark ? 0.26 : 0.18) }
             .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private func surface(_ shape: RoundedRectangle) -> some View {
+        if #available(macOS 26.0, *) {
+            shape.fill(.clear).glassEffect(in: shape)
+        } else {
+            FrostedBackground(material: .popover).clipShape(shape)
+        }
     }
 }
 
