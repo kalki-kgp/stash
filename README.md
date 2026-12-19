@@ -140,7 +140,7 @@ Another app is using the shortcut. Maccy keeps ⌘⇧C whenever it's running. Qu
 <details>
 <summary><b>⌥↩ copies but doesn't paste</b></summary>
 
-Stash needs Accessibility access to paste for you. Click the gear button in the panel (or right-click the menu bar icon → **Settings…**), then **Allow** next to *Paste into apps*, then turn Stash on in the list.
+Stash needs Accessibility access to paste for you. Click the gear button in the panel (or right-click the menu bar icon → **Settings…**), then **Allow** next to *Paste into apps*, then drag Stash from the small guide into the list in System Settings. From 1.1.2 on, macOS keeps this permission when Stash updates.
 
 **After updating Stash**, macOS treats the new version as a different app, and the old switch stops working even though it still looks on. Stash detects this when it launches and opens the setup window. Click **Allow**, which clears the old entry first, and turn Stash on again. If the row still says *Still off* after you've turned it on, click **Try Again**.
 </details>
