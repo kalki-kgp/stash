@@ -1,5 +1,7 @@
 #if STASH_TEST
 import AppKit
+import Carbon.HIToolbox
+import SwiftUI
 
 /// Test builds only (`./build.sh test`): lets the test script drive the real panel through
 /// distributed notifications and read its state back as JSON.
@@ -35,6 +37,11 @@ enum TestHook {
                     }
                 }
             case "hotkey": app.togglePanelForTest()
+            // The event macOS sends for the global shortcut, so its real handler runs.
+            case "pressshortcut":
+                var event: EventRef?
+                CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+                SendEventToEventTarget(event, GetApplicationEventTarget())
             // shortcut:<keyCode>:<Carbon modifiers> sets it the way a recording would.
             case "shortcut": app.shortcutForTest.apply(Shortcut(keyCode: UInt32(parts[1]) ?? 0, modifiers: UInt32(parts[2]) ?? 0))
             case "record": app.shortcutForTest.startRecording()
@@ -46,6 +53,32 @@ enum TestHook {
                                                 isARepeat: false, keyCode: UInt16(parts[1]) ?? 0) {
                     NSApp.postEvent(event, atStart: false)
                 }
+            case "welcome": app.showWelcome()
+            // grantpaste pretends Accessibility was just turned on, which only a person can really do.
+            case "grantpaste": Permissions.pretendsTrusted = true
+            case "settings": app.showOnboarding()
+            case "look": NSApp.appearance = NSAppearance(named: parts[1] == "light" ? .aqua : .darkAqua)
+            // welcomestep:<0 to 4> goes to a step as its button would; finishwelcome presses the last one.
+            case "welcomestep": WelcomeModel.Step(rawValue: Int(parts[1]) ?? 0).map { app.welcomeForTest?.go(to: $0) }
+            // welcomeclick:<x>:<y> presses the welcome window there, measured from its top left corner.
+            case "welcomeclick":
+                guard let target = app.welcomeWindowForTest else { return }
+                let at = NSPoint(x: Double(parts[1]) ?? 0, y: target.frame.height - (Double(parts[2]) ?? 0))
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                      windowNumber: target.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                        NSApp.postEvent(event, atStart: false)
+                    }
+                }
+            // welcomebar puts the window on the display whose menu bar has Stash's icon.
+            case "welcomebar":
+                if let window = app.welcomeWindowForTest, let screen = app.statusScreenForTest {
+                    window.setFrameOrigin(NSPoint(x: screen.frame.midX - 360, y: screen.frame.midY - 280))
+                }
+            case "finishwelcome": app.finishWelcomeForTest()
+            // welcomeframes:<folder> draws the opening and the film to PNGs, two a second.
+            case "welcomeframes":
+                MainActor.assumeIsolated { drawFrames(to: URL(fileURLWithPath: parts[1], isDirectory: true), keys: app.shortcutForTest.current.keys) }
             case "quitmaccy": app.permissionsForTest.quitMaccy()
             case "import": app.permissionsForTest.importMaccy()
             case "hover": history.hoverArmed = true
@@ -88,6 +121,10 @@ enum TestHook {
                     "recording": app.shortcutForTest.isRecording,
                     "setup": [
                         "visible": app.onboardingVisibleForTest,
+                        "step": app.welcomeForTest.map { "\($0.step)" } ?? "",
+                        "windowNumber": app.welcomeWindowForTest?.windowNumber ?? 0,
+                        "guideVisible": AccessGuide.shared.isVisible,
+                        "menuBarIcon": app.statusFrameForTest,
                         "canPaste": app.permissionsForTest.canPaste,
                         "clipboardAllowed": app.permissionsForTest.clipboardAllowed,
                         "maccyRunning": app.permissionsForTest.maccyRunning,
@@ -101,6 +138,25 @@ enum TestHook {
             default: break
             }
         }
+    }
+
+    @MainActor private static func drawFrames(to folder: URL, keys: [String]) {
+        @MainActor func draw<V: View>(_ name: String, _ time: Double, dark: Bool, _ view: V) {
+            let renderer = ImageRenderer(content: view.background(dark ? Color(white: 0.12) : Color(white: 0.95))
+                .environment(\.colorScheme, dark ? .dark : .light))
+            guard let image = renderer.cgImage else { return }
+            let file = folder.appendingPathComponent(String(format: "%@-%@-%05.2f.png", name, dark ? "dark" : "light", time))
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
+        }
+        for dark in [false, true] {
+            NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+                MainActor.assumeIsolated {
+                    for t in stride(from: 0.0, through: OpeningView.length, by: 0.5) { draw("opening", t, dark: dark, OpeningView(time: t)) }
+                    for t in stride(from: 0.0, through: FilmView.length, by: 0.5) { draw("film", t, dark: dark, FilmView(time: t, keys: keys)) }
+                }
+            }
+        }
+        FileManager.default.createFile(atPath: folder.appendingPathComponent("done").path, contents: nil)
     }
 }
 #endif

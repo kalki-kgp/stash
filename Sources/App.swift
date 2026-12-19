@@ -57,6 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let updater = Updater()
     private let screenshots = Screenshots()
     private var onboardingWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private var welcome: WelcomeModel?
+    private var flight: MenuBarFlight?
     private var setupOpenedAt: Date?
     private static let panelMargin: CGFloat = 24
 
@@ -69,8 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         updateStatusIcon()
 
         history.onPick = { [weak self] in self?.hidePanel() }
-        history.needsPastePermission = { [weak self] in self?.showOnboarding() }
-        history.openSettings = { [weak self] in self?.showOnboarding() }
+        history.needsPastePermission = { [weak self] in self?.showSetup() }
+        history.openSettings = { [weak self] in self?.showSetup() }
         history.skipCapture = { [weak self] in self?.watcher.skipCurrent() }
         history.holdCapture = { [weak self] held in self?.watcher.isHeld = held }
         buildPanel()
@@ -132,9 +135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         wantsSetup = ProcessInfo.processInfo.environment["STASH_ONBOARD"] != nil
         #endif
         if wantsSetup {
-            DispatchQueue.main.async { self.showOnboarding() }
+            DispatchQueue.main.async { self.showSetup() }
         }
 
+        permissions.onPasteGranted = { [weak self] in self?.returnToSetup() }
         // Importing Maccy's history happens from the setup window, where macOS's prompt for reading
         // another app's data makes sense to the user.
         permissions.runImport = { ImageWorker.importMaccy() }
@@ -230,6 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openOnboarding), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Show Welcome…", action: #selector(openWelcome), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit Stash", action: #selector(quitFromMenu), keyEquivalent: "q").target = self
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
@@ -238,7 +243,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// The menu is attached only while it's open, so a left click keeps opening the panel.
     func menuDidClose(_ menu: NSMenu) { statusItem.menu = nil }
 
-    @objc private func openOnboarding() { showOnboarding() }
+    @objc private func openOnboarding() { showSetup() }
+
+    @objc private func openWelcome() { showWelcome() }
 
     @objc private func installUpdate() { updater.install() }
 
@@ -281,13 +288,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: Setup
 
-    func showOnboarding() {
+    /// The welcome window until setup has been through once (or while it's open), Settings after that.
+    func showSetup() {
+        if welcomeWindow != nil || !UserDefaults.standard.bool(forKey: "onboarded") { showWelcome() } else { showOnboarding() }
+    }
+
+    func showWelcome() {
         hidePanel()
+        onboardingWindow?.close()
         permissions.startWatching()
-        if !UserDefaults.standard.bool(forKey: "onboarded") {
+        let firstTime = !UserDefaults.standard.bool(forKey: "onboarded")
+        if firstTime {
             Telemetry.shared.reach("setup_shown")
             if setupOpenedAt == nil { setupOpenedAt = Date() }
         }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        if let welcomeWindow { return welcomeWindow.makeKeyAndOrderFront(nil) }
+
+        let model = WelcomeModel(opensAtLogin: firstTime || permissions.login == .enabled)
+        welcome = model
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Welcome.size),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        WindowChrome.configure(window)
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.title = "Welcome to Stash"
+        let root = WelcomeView(model: model, permissions: permissions, shortcut: shortcut) { [weak self] in self?.finishWelcome() }
+            .background(WindowGlass())
+        window.setFrame(NSRect(origin: .zero, size: Welcome.size), display: false)
+        let container = NSView(frame: NSRect(origin: .zero, size: Welcome.size))
+        let hosting = WindowHostingView(rootView: AnyView(root))
+        hosting.frame = container.bounds
+        container.addSubview(hosting)
+        window.contentView = container
+        window.center()
+        welcomeWindow = window
+        window.makeKeyAndOrderFront(nil)
+        window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        window.standardWindowButton(.zoomButton)?.isHidden = true
+        DispatchQueue.main.async { window.invalidateShadow() }
+    }
+
+    /// Saves Open at login, then closes the window, with Stash's icon going up to the menu bar where that shows.
+    private func finishWelcome() {
+        guard let window = welcomeWindow, let welcome else { return }
+        if welcome.opensAtLogin != (permissions.login == .enabled) { permissions.setOpenAtLogin(welcome.opensAtLogin) }
+        let from = window.frame
+        window.close()
+        guard let place = menuBarPlace else { return }
+        guard !welcome.reduceMotion, place.screen.frame.contains(CGPoint(x: from.midX, y: from.midY)) else { return showMenuBarNote() }
+        flight = MenuBarFlight(from: from, to: place.icon, on: place.screen) { [weak self] in
+            self?.flight = nil
+            self?.showMenuBarNote()
+        }
+    }
+
+    /// Where Stash's icon shows in the menu bar, or nil while it doesn't: the menu bar can hide itself,
+    /// run out of room, or be another app's.
+    private var menuBarPlace: (icon: CGRect, screen: NSScreen)? {
+        guard let button = statusItem.button, let window = button.window, window.occlusionState.contains(.visible) else { return nil }
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: icon.midX, y: icon.midY)) }),
+              screen.frame.maxY - icon.midY < 60 else { return nil }
+        return (icon, screen)
+    }
+
+    /// Points at Stash in the menu bar for a few seconds.
+    private func showMenuBarNote() {
+        guard menuBarPlace != nil, let button = statusItem.button, !panel.isVisible else { return }
+        let note = NSPopover()
+        note.behavior = .transient
+        // Sized before it shows: a popover that shrinks to fit afterwards drops away from what it points at.
+        let content = NSHostingController(rootView: MenuBarNote(shortcut: shortcut.current.display))
+        note.contentViewController = content
+        note.contentSize = content.view.fittingSize
+        note.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // With several displays the icon moves to whichever menu bar is in use, so the note goes once it does.
+        let moved = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: button.window, queue: .main) { _ in note.close() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            note.close()
+            NotificationCenter.default.removeObserver(moved)
+        }
+    }
+
+    /// Back in front once Accessibility is on, since System Settings is still covering the window.
+    private func returnToSetup() {
+        guard let window = [welcomeWindow, onboardingWindow].compactMap({ $0 }).first(where: \.isVisible) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        // macOS can refuse to switch apps on its own; the window still comes up over System Settings.
+        window.orderFrontRegardless()
+    }
+
+    func showOnboarding() {
+        hidePanel()
+        permissions.startWatching()
         if onboardingWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
                                   styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -336,7 +433,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard (notification.object as? NSWindow) === onboardingWindow else { return }
+        guard let window = notification.object as? NSWindow, window === onboardingWindow || window === welcomeWindow else { return }
+        if window === welcomeWindow { welcomeWindow = nil }
+        AccessGuide.shared.close()
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             // Which steps were done when the person closed setup, and how long it took them.
             permissions.refresh()
@@ -439,7 +538,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var lastOpenMs = 0.0
     var permissionsForTest: Permissions { permissions }
     var shortcutForTest: ShortcutSetting { shortcut }
-    var onboardingVisibleForTest: Bool { onboardingWindow?.isVisible ?? false }
+    var onboardingVisibleForTest: Bool { onboardingWindow?.isVisible ?? false || welcomeWindow != nil }
+    var welcomeForTest: WelcomeModel? { welcomeWindow == nil ? nil : welcome }
+    var welcomeWindowForTest: NSWindow? { welcomeWindow }
+    var statusScreenForTest: NSScreen? { statusItem.button?.window?.screen }
+    var statusFrameForTest: String {
+        guard let button = statusItem.button, let window = button.window else { return "none" }
+        return "\(window.convertToScreen(button.convert(button.bounds, to: nil))) visible=\(window.occlusionState.contains(.visible)) screen=\(window.screen?.frame.debugDescription ?? "none") place=\(menuBarPlace.debugDescription)"
+    }
+    func finishWelcomeForTest() { finishWelcome() }
     #endif
 
     var hotKeyRegistered: Bool { hotKey?.isRegistered ?? false }
