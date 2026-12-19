@@ -27,7 +27,18 @@ enum ClipboardAccess: Equatable {
 }
 
 final class Permissions: ObservableObject {
-    @Published private(set) var canPaste = AXIsProcessTrusted()
+    /// Whether macOS lets Stash press ⌘V for the person.
+    static var isTrusted: Bool {
+        #if STASH_TEST
+        if pretendsTrusted { return true }
+        #endif
+        return AXIsProcessTrusted()
+    }
+    #if STASH_TEST
+    static var pretendsTrusted = false
+    #endif
+
+    @Published private(set) var canPaste = Permissions.isTrusted
     @Published private(set) var clipboard = ClipboardAccess.current
     @Published private(set) var login = SMAppService.mainApp.status
     @Published private(set) var maccyRunning = false
@@ -36,6 +47,8 @@ final class Permissions: ObservableObject {
     /// Runs the import (in a child process) and returns the item count, or nil if access was refused.
     var runImport: (() -> Int?)?
     var onImported: (() -> Void)?
+    /// Called once when Accessibility access arrives while a setup window is open.
+    var onPasteGranted: (() -> Void)?
 
     enum ImportState: Equatable { case notStarted, running, done(Int?), blocked }
 
@@ -89,8 +102,11 @@ final class Permissions: ObservableObject {
     @Published private(set) var pasteLooksStuck = false
 
     func refresh() {
-        canPaste = AXIsProcessTrusted()
-        let stuck = !canPaste && pasteRequestedAt.map { Date().timeIntervalSince($0) > 6 } == true
+        let couldPaste = canPaste
+        canPaste = Self.isTrusted
+        if canPaste && !couldPaste { onPasteGranted?() }
+        // Long enough to drag Stash into the list and type a password.
+        let stuck = !canPaste && pasteRequestedAt.map { Date().timeIntervalSince($0) > 25 } == true
         if stuck != pasteLooksStuck { pasteLooksStuck = stuck }
         clipboard = ClipboardAccess.current
         login = SMAppService.mainApp.status
@@ -105,14 +121,19 @@ final class Permissions: ObservableObject {
 
     func allowPasting() {
         // macOS ties the Accessibility switch to one exact build. An entry left by another build or
-        // another copy of Stash shows as on but does nothing, so clear any entry first; the system
-        // alert then creates a fresh one for the copy that's running, and its button opens the list.
+        // another copy of Stash shows as on but does nothing, so clear any entry first. The guide then
+        // opens the list and holds the copy that's running, to drag in. If that didn't work, the
+        // system alert adds the entry instead, and only its switch is left to turn on.
         Telemetry.shared.reach("paste_allow_clicked")
+        let retrying = pasteLooksStuck
         Self.resetAccessibility()
         pasteRequestedAt = Date()
         pasteLooksStuck = false
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+        if retrying {
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+        }
+        AccessGuide.shared.show()
     }
 
     /// Reading the clipboard on purpose brings up macOS's paste-privacy alert now, while the user is
@@ -185,6 +206,7 @@ final class Permissions: ObservableObject {
     }
 }
 
+/// The settings window. First launch has its own, WelcomeView.
 struct OnboardingView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var shortcut: ShortcutSetting
@@ -196,55 +218,22 @@ struct OnboardingView: View {
     @State private var feedbackSent: Bool?
     let done: () -> Void
 
-    /// The first time it's the setup; after that the same window is where settings live.
-    private var isFirstRun: Bool { !UserDefaults.standard.bool(forKey: "onboarded") }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Chrome.sectionSpacing) {
             HStack(spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: isFirstRun ? "Set up Stash" : "Settings")
-                        .font(.system(size: 20, weight: .semibold))
-                    if isFirstRun {
-                        Text(verbatim: "Allow these once and Stash works in every app.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Chrome.secondaryText)
-                    }
-                }
+                Text(verbatim: "Settings")
+                    .font(.system(size: 20, weight: .semibold))
             }
             .padding(.top, 18)
 
             ChromeSection(title: "Permissions") { ChromeCard {
-                ChromeRow(title: "Paste into apps",
-                          detail: permissions.pasteLooksStuck
-                              ? "Still off. Click Try Again, then turn Stash on in the list."
-                              : "Lets ⌥↩ paste the item into the app you're in.") {
-                    IconTile(symbol: "arrow.down.doc.fill", hue: 5)
-                } control: {
-                    if permissions.canPaste { Granted() } else {
-                        ChromeTextButton(symbol: permissions.pasteLooksStuck ? "arrow.clockwise" : "lock.open.fill",
-                                         title: permissions.pasteLooksStuck ? "Try Again" : "Allow",
-                                         help: "Ask macOS for Accessibility access") {
-                            permissions.allowPasting()
-                        }
-                    }
-                }
+                PasteAccessRow(permissions: permissions)
                 ChromeRowDivider(inset: 50)
                 if ClipboardAccess.isGated {
-                    ChromeRow(title: "Read the clipboard", detail: "Saves each copy as you make it.") {
-                        IconTile(symbol: "doc.on.clipboard.fill", hue: 0)
-                    } control: {
-                        if permissions.clipboardAllowed { Granted() } else {
-                            ChromeTextButton(symbol: "lock.open.fill",
-                                             title: permissions.clipboard == .notAsked ? "Allow" : "Open Settings",
-                                             help: "Allow Stash to read what you copy") {
-                                permissions.allowClipboard()
-                            }
-                        }
-                    }
+                    ClipboardAccessRow(permissions: permissions)
                     ChromeRowDivider(inset: 50)
                 }
                 ChromeRow(title: "Open at login",
@@ -264,24 +253,7 @@ struct OnboardingView: View {
                 }
                 if Permissions.maccyInstalled {
                     ChromeRowDivider(inset: 50)
-                    ChromeRow(title: "Bring over your Maccy history", detail: importDetail) {
-                        IconTile(symbol: "tray.and.arrow.down.fill", hue: 2)
-                    } control: {
-                        switch permissions.maccyImport {
-                        case .notStarted:
-                            ChromeTextButton(symbol: "tray.and.arrow.down", title: "Import", help: "Copy Maccy's history into Stash") {
-                                permissions.importMaccy()
-                            }
-                        case .running:
-                            ProgressView().controlSize(.small).padding(.trailing, 10)
-                        case .done:
-                            Granted(label: "Imported")
-                        case .blocked:
-                            ChromeTextButton(symbol: "arrow.clockwise", title: "Try Again", help: "Ask macOS again") {
-                                permissions.importMaccy()
-                            }
-                        }
-                    }
+                    MaccyImportRow(permissions: permissions)
                 }
             } }
 
@@ -294,14 +266,7 @@ struct OnboardingView: View {
                 // Maccy holds its shortcut while it runs; once ours has fired, there's no clash.
                 if permissions.maccyRunning && !permissions.shortcutWorked {
                     ChromeRowDivider(inset: 50)
-                    ChromeRow(title: "Maccy is running",
-                              detail: "If it also uses \(shortcut.current.display), it keeps it. Quit Maccy or record another shortcut.") {
-                        IconTile(symbol: "exclamationmark.triangle.fill", hue: 1)
-                    } control: {
-                        ChromeTextButton(symbol: "xmark", title: "Quit Maccy", help: "Quit Maccy") {
-                            permissions.quitMaccy()
-                        }
-                    }
+                    MaccyRunningRow(permissions: permissions, shortcut: shortcut)
                 }
                 ChromeRowDivider(inset: 50)
                 ChromeRow(title: "Try it", detail: "Press \(shortcut.current.display) to open your history.") {
@@ -316,78 +281,70 @@ struct OnboardingView: View {
                 }
             } }
 
-            // Setup is about getting Stash working; screenshots and updates wait for Settings.
-            if !isFirstRun {
-                ChromeSection(title: "Screenshots") { ChromeCard {
-                    ChromeRow(title: "Copy new screenshots", detail: screenshotDetail) {
-                        IconTile(symbol: "camera.viewfinder", hue: 2)
-                    } control: {
-                        HStack(spacing: 8) {
-                            if screenshots.isEnabled && screenshots.blocked {
-                                ChromeTextButton(symbol: "lock.open.fill", title: "Open Settings",
-                                                 help: "Allow Stash in Files & Folders") {
-                                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
-                                }
+            ChromeSection(title: "Screenshots") { ChromeCard {
+                ChromeRow(title: "Copy new screenshots", detail: screenshotDetail) {
+                    IconTile(symbol: "camera.viewfinder", hue: 2)
+                } control: {
+                    HStack(spacing: 8) {
+                        if screenshots.isEnabled && screenshots.blocked {
+                            ChromeTextButton(symbol: "lock.open.fill", title: "Open Settings",
+                                             help: "Allow Stash in Files & Folders") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
                             }
-                            SettingsSwitch(isOn: $screenshots.isEnabled)
                         }
-                    }
-                } }
-
-                ChromeSection(title: "Updates") { ChromeCard {
-                    ChromeRow(title: "Check for updates", detail: "Once a day, with anonymous usage counts.") {
-                        IconTile(symbol: "arrow.triangle.2.circlepath", hue: 6)
-                    } control: {
-                        SettingsSwitch(isOn: $updater.checksAutomatically)
-                    }
-                    ChromeRowDivider(inset: 50)
-                    ChromeRow(title: updateTitle, detail: updateDetail) {
-                        IconTile(symbol: "shippingbox.fill", hue: 7)
-                    } control: {
-                        updateControl
-                    }
-                } }
-            }
-
-            if !isFirstRun {
-                ChromeSection(title: "Stay in Touch") { ChromeCard {
-                    ChromeRow(title: "News and new apps", detail: subscribeDetail) {
-                        IconTile(symbol: "envelope.fill", hue: 5)
-                    } control: {
-                        if subscribed == true { Granted(label: "Subscribed") } else {
-                            ChromeTextButton(symbol: "paperplane", title: "Subscribe", help: "Get an email when there's news",
-                                             isEnabled: emailLooksValid, action: subscribe)
-                        }
-                    }
-                    // The field gets its own line under the text, lined up with the title.
-                    if subscribed != true {
-                        TextField("you@example.com", text: $email)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit { if emailLooksValid { subscribe() } }
-                            .padding(.leading, 50)
-                            .padding(.trailing, Chrome.rowControlTrailingPadding + 2)
-                            .padding(.bottom, 12)
-                    }
-                    ChromeRowDivider(inset: 50)
-                    ChromeRow(title: "Send feedback", detail: feedbackDetail) {
-                        IconTile(symbol: "bubble.left.fill", hue: 3)
-                    } control: {
-                        ChromeTextButton(symbol: "square.and.pencil", title: "Write", help: "Tell the developer what you think") {
-                            writeFeedback()
-                        }
-                    }
-                } }
-            }
-
-            HStack {
-                // Setup is about getting Stash working; the coffee link waits for Settings.
-                if !isFirstRun {
-                    ChromeTextButton(symbol: "cup.and.saucer.fill", title: "Buy me a Coffee", help: "Support Stash on Ko-fi") {
-                        NSWorkspace.shared.open(URL(string: "https://ko-fi.com/kalkikgp")!)
+                        SettingsSwitch(isOn: $screenshots.isEnabled)
                     }
                 }
+            } }
+
+            ChromeSection(title: "Updates") { ChromeCard {
+                ChromeRow(title: "Check for updates", detail: "Once a day, with anonymous usage counts.") {
+                    IconTile(symbol: "arrow.triangle.2.circlepath", hue: 6)
+                } control: {
+                    SettingsSwitch(isOn: $updater.checksAutomatically)
+                }
+                ChromeRowDivider(inset: 50)
+                ChromeRow(title: updateTitle, detail: updateDetail) {
+                    IconTile(symbol: "shippingbox.fill", hue: 7)
+                } control: {
+                    updateControl
+                }
+            } }
+
+            ChromeSection(title: "Stay in Touch") { ChromeCard {
+                ChromeRow(title: "News and new apps", detail: subscribeDetail) {
+                    IconTile(symbol: "envelope.fill", hue: 5)
+                } control: {
+                    if subscribed == true { Granted(label: "Subscribed") } else {
+                        ChromeTextButton(symbol: "paperplane", title: "Subscribe", help: "Get an email when there's news",
+                                         isEnabled: emailLooksValid, action: subscribe)
+                    }
+                }
+                // The field gets its own line under the text, lined up with the title.
+                if subscribed != true {
+                    TextField("you@example.com", text: $email)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { if emailLooksValid { subscribe() } }
+                        .padding(.leading, 50)
+                        .padding(.trailing, Chrome.rowControlTrailingPadding + 2)
+                        .padding(.bottom, 12)
+                }
+                ChromeRowDivider(inset: 50)
+                ChromeRow(title: "Send feedback", detail: feedbackDetail) {
+                    IconTile(symbol: "bubble.left.fill", hue: 3)
+                } control: {
+                    ChromeTextButton(symbol: "square.and.pencil", title: "Write", help: "Tell the developer what you think") {
+                        writeFeedback()
+                    }
+                }
+            } }
+
+            HStack {
+                ChromeTextButton(symbol: "cup.and.saucer.fill", title: "Buy me a Coffee", help: "Support Stash on Ko-fi") {
+                    NSWorkspace.shared.open(URL(string: "https://ko-fi.com/kalkikgp")!)
+                }
                 Spacer()
-                ChromeTextButton(symbol: "checkmark", title: "Done", help: "Close setup", action: done)
+                ChromeTextButton(symbol: "checkmark", title: "Done", help: "Close Settings", action: done)
             }
         }
         .padding(.horizontal, 26)
@@ -475,8 +432,74 @@ extension OnboardingView {
         if let problem = shortcut.problem { return problem }
         return shortcut.isRecording ? "Press the new shortcut. Esc cancels." : "Opens your history from any app."
     }
+}
 
-    var importDetail: String {
+// MARK: - Rows the welcome window and Settings share
+
+struct PasteAccessRow: View {
+    @ObservedObject var permissions: Permissions
+
+    var body: some View {
+        ChromeRow(title: "Paste into apps",
+                  detail: permissions.pasteLooksStuck
+                      ? "Still off. Click Try Again, then turn Stash on in the list."
+                      : "Lets ⌥↩ paste the item into the app you're in.") {
+            IconTile(symbol: "arrow.down.doc.fill", hue: 5)
+        } control: {
+            if permissions.canPaste { Granted() } else {
+                ChromeTextButton(symbol: permissions.pasteLooksStuck ? "arrow.clockwise" : "lock.open.fill",
+                                 title: permissions.pasteLooksStuck ? "Try Again" : "Allow",
+                                 help: "Open the list in System Settings") {
+                    permissions.allowPasting()
+                }
+            }
+        }
+    }
+}
+
+struct ClipboardAccessRow: View {
+    @ObservedObject var permissions: Permissions
+
+    var body: some View {
+        ChromeRow(title: "Read the clipboard", detail: "Saves each copy as you make it.") {
+            IconTile(symbol: "doc.on.clipboard.fill", hue: 0)
+        } control: {
+            if permissions.clipboardAllowed { Granted() } else {
+                ChromeTextButton(symbol: "lock.open.fill",
+                                 title: permissions.clipboard == .notAsked ? "Allow" : "Open Settings",
+                                 help: "Allow Stash to read what you copy") {
+                    permissions.allowClipboard()
+                }
+            }
+        }
+    }
+}
+
+struct MaccyImportRow: View {
+    @ObservedObject var permissions: Permissions
+
+    var body: some View {
+        ChromeRow(title: "Bring over your Maccy history", detail: importDetail) {
+            IconTile(symbol: "tray.and.arrow.down.fill", hue: 2)
+        } control: {
+            switch permissions.maccyImport {
+            case .notStarted:
+                ChromeTextButton(symbol: "tray.and.arrow.down", title: "Import", help: "Copy Maccy's history into Stash") {
+                    permissions.importMaccy()
+                }
+            case .running:
+                ProgressView().controlSize(.small).padding(.trailing, 10)
+            case .done:
+                Granted(label: "Imported")
+            case .blocked:
+                ChromeTextButton(symbol: "arrow.clockwise", title: "Try Again", help: "Ask macOS again") {
+                    permissions.importMaccy()
+                }
+            }
+        }
+    }
+
+    private var importDetail: String {
         switch permissions.maccyImport {
         case .notStarted: "Copies it into Stash. Maccy's own data isn't changed."
         case .running: "Importing. If macOS asks to access data from other apps, choose Allow."
@@ -487,7 +510,22 @@ extension OnboardingView {
     }
 }
 
-private struct Granted: View {
+/// Maccy holds its shortcut while it runs.
+struct MaccyRunningRow: View {
+    @ObservedObject var permissions: Permissions
+    @ObservedObject var shortcut: ShortcutSetting
+
+    var body: some View {
+        ChromeRow(title: "Maccy is running",
+                  detail: "If it also uses \(shortcut.current.display), it keeps it. Quit Maccy or record another shortcut.") {
+            IconTile(symbol: "exclamationmark.triangle.fill", hue: 1)
+        } control: {
+            ChromeTextButton(symbol: "xmark", title: "Quit Maccy", help: "Quit Maccy") { permissions.quitMaccy() }
+        }
+    }
+}
+
+struct Granted: View {
     var label = "Allowed"
 
     var body: some View {

@@ -73,25 +73,21 @@ open /Applications/Stash.app
 
 ## First run
 
-Stash lives in the menu bar. It has no Dock icon. On first launch it opens a setup window that walks through what macOS needs to allow:
+Stash lives in the menu bar. It has no Dock icon. On first launch it shows what it does in a few seconds, then takes you through three short steps:
 
 <div align="center">
-<img src="docs/setup.png" width="460" alt="The Set Up Stash window">
+<img src="docs/setup.png" width="460" alt="The welcome window, searching copied items for a meeting time">
 </div>
 
 | Step | What it's for |
 |---|---|
-| **Paste into apps** | Lets ⌥↩ paste straight into the app you're working in. Click **Allow**, choose **Open System Settings** in the macOS prompt, and turn on **Stash** in the Accessibility list. |
-| **Read the clipboard** | Saves each copy as you make it. If macOS asks whether Stash may paste from other apps, choose **Allow**. |
-| **Open at login** | Starts Stash with your Mac so no copy is missed. |
-| **Bring over your Maccy history** | Only appears if Maccy is installed. Click **Import**. macOS asks whether Stash may *access data from other apps*, because Maccy's history lives in Maccy's own folder. Choose **Allow**. Maccy's data is only read, never changed. |
-| **Open Stash** | The shortcut, ⌘⇧C to start. Click it and press any combination with ⌘, ⌥ or ⌃ (F-keys work on their own) to change it. Combinations macOS already uses are turned down. |
-| **Maccy is running** | Only appears while Maccy is running and the shortcut hasn't reached Stash yet, since Maccy keeps ⌘⇧C while it runs. **Quit Maccy** frees it, or record a different shortcut. |
-| **Try it** | Press the shortcut. The row turns to *Works* once it reaches Stash. |
+| **Let Stash copy and paste** | *Read the clipboard* saves each copy as you make it. If macOS asks whether Stash may paste from other apps, choose **Allow**. *Paste into apps* lets ⌥↩ paste straight into the app you're working in. Click **Allow**, then drag Stash from the small guide into the list in System Settings. |
+| **Try it once** | Copy a line, then press ⌘⇧C to see it in Stash. Click the keys to record a different shortcut: any combination with ⌘, ⌥ or ⌃ (F-keys work on their own). Combinations macOS already uses are turned down. If Maccy is running it keeps ⌘⇧C, so you can quit it here. |
+| **Stash lives in your menu bar** | Starts Stash with your Mac, unless you turn that off. If Maccy is installed, **Import** brings its history over. macOS asks whether Stash may *access data from other apps*, because Maccy's history lives in Maccy's own folder. Choose **Allow**. Maccy's data is only read, never changed. |
 
-Each row updates as soon as you change the setting, so you can see when everything is ready. To open this window again, click the gear button at the bottom of the panel, press **⌘,** while the panel is open, or right-click the menu bar icon and choose **Settings…**
+Each step updates as soon as you change the setting. All of it is in Settings too: click the gear button at the bottom of the panel, press **⌘,** while the panel is open, or right-click the menu bar icon and choose **Settings…** To see the welcome window again, right-click the icon and choose **Show Welcome…**
 
-**Coming from Maccy?** Use the **Import** step in the setup window. Your pins, copy counts and pictures come along.
+**Coming from Maccy?** Use **Import** in the last step, or in Settings. Your pins, copy counts and pictures come along.
 
 ## Using it
 

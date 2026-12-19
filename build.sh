@@ -22,9 +22,13 @@ for PID in $PIDS; do wait "$PID"; done
 lipo -create "$OUT"/Stash-* -output "$APP/Contents/MacOS/Stash"
 rm -rf "$OUT"
 cp Info.plist "$APP/Contents/Info.plist"
+# BUNDLE_ID builds a copy with its own preferences and permissions, so trying it never touches the
+# installed Stash.
+BUNDLE_ID="${BUNDLE_ID:-dev.kalki.stash}"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP/Contents/Info.plist"
 [ -f Assets/AppIcon.icns ] && cp Assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp LICENSE "$APP/Contents/Resources/"
 # What Stash sends, for anyone (or any tool) inspecting the app.
 cp PRIVACY.md PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
-codesign --force --sign - --identifier dev.kalki.stash "$APP"
+codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 echo "built $PWD/$APP ($(lipo -archs "$APP/Contents/MacOS/Stash"))"
