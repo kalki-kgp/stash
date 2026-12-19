@@ -121,21 +121,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self?.permissions.shortcutWorked = false
         }
 
-        // First launch, or an update left Accessibility switched on for the old build only.
-        let stalePaste = UserDefaults.standard.bool(forKey: "accessibilityGranted") && !AXIsProcessTrusted()
-        if stalePaste { Permissions.resetAccessibility() }
         // Also once for histories from before the import moved into setup, so they get the formats
         // (pictures behind screenshot copies) the old import skipped.
         let importPending = Permissions.maccyInstalled && !Permissions.importDone
             && !UserDefaults.standard.bool(forKey: "offeredImportV2")
         let freshInstall = !UserDefaults.standard.bool(forKey: "onboarded")
-        var wantsSetup = freshInstall || stalePaste || importPending
+        // Once for everyone: on first launch, or after the first update that has the welcome.
+        let welcomeDue = !UserDefaults.standard.bool(forKey: "sawWelcome")
+        var wantsSetup = welcomeDue || importPending
         UserDefaults.standard.set(true, forKey: "offeredImportV2")
         #if STASH_TEST
         wantsSetup = ProcessInfo.processInfo.environment["STASH_ONBOARD"] != nil
         #endif
         if wantsSetup {
-            DispatchQueue.main.async { self.showSetup() }
+            DispatchQueue.main.async { welcomeDue ? self.showWelcome() : self.showSetup() }
+        } else {
+            checkPasteAccess()
         }
 
         permissions.onPasteGranted = { [weak self] in self?.returnToSetup() }
@@ -288,6 +289,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: Setup
 
+    /// Opens Settings if pasting used to be allowed and no longer is. macOS can say no for a moment right
+    /// after login, so it's asked again before believing it, and the permission itself is left alone:
+    /// only Allow clears an old entry.
+    private func checkPasteAccess() {
+        let lost = { UserDefaults.standard.bool(forKey: "accessibilityGranted") && !Permissions.isTrusted }
+        guard lost() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, lost() else { return }
+            // Once per loss, not at every launch.
+            UserDefaults.standard.set(false, forKey: "accessibilityGranted")
+            self.showSetup()
+        }
+    }
+
     /// The welcome window until setup has been through once (or while it's open), Settings after that.
     func showSetup() {
         if welcomeWindow != nil || !UserDefaults.standard.bool(forKey: "onboarded") { showWelcome() } else { showOnboarding() }
@@ -434,7 +449,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === onboardingWindow || window === welcomeWindow else { return }
-        if window === welcomeWindow { welcomeWindow = nil }
+        if window === welcomeWindow {
+            welcomeWindow = nil
+            UserDefaults.standard.set(true, forKey: "sawWelcome")
+        }
         AccessGuide.shared.close()
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             // Which steps were done when the person closed setup, and how long it took them.

@@ -30,5 +30,11 @@ BUNDLE_ID="${BUNDLE_ID:-dev.kalki.stash}"
 cp LICENSE "$APP/Contents/Resources/"
 # What Stash sends, for anyone (or any tool) inspecting the app.
 cp PRIVACY.md PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
-codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
+# Signed with Stash's own certificate where it exists, so macOS keeps the Accessibility permission from
+# one version to the next. Anyone else's build is signed without one, and works, but asks again each time.
+if IDENTITY=$(Scripts/signing-identity.sh 2>/dev/null) && [ -n "$IDENTITY" ]; then
+    codesign --force --sign "$IDENTITY" --keychain "$HOME/Library/Keychains/stash-signing.keychain-db" --identifier "$BUNDLE_ID" "$APP"
+else
+    codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
+fi
 echo "built $PWD/$APP ($(lipo -archs "$APP/Contents/MacOS/Stash"))"

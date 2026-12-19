@@ -2,7 +2,10 @@
 # Builds Stash.app and packs it into dist/Stash-<version>.dmg with a drag-to-Applications layout.
 set -e
 cd "$(dirname "$0")/.."
+# A release without the certificate would cost everyone the Accessibility permission.
+Scripts/signing-identity.sh >/dev/null || { echo "Stash's signing certificate isn't on this Mac." >&2; exit 1; }
 ./build.sh
+codesign -d -r- Stash.app 2>&1 | grep -q "certificate leaf" || { echo "Stash.app isn't signed with the certificate." >&2; exit 1; }
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
 mkdir -p dist
 DMG="dist/Stash-$VERSION.dmg"
