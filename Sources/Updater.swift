@@ -74,6 +74,22 @@ final class Updater: ObservableObject {
         guard phase == .idle || phase == .checking || isFailed else { return }
         phase = .checking
         defer { if phase == .checking { phase = .idle } }
+        do {
+            let release = try await newest(manual: manual)
+            if !manual {
+                defaults.set(Self.today(), forKey: "lastCheckDay")
+                defaults.set(false, forKey: "pendingNewInstall")
+                Telemetry.shared.sendDaily()
+            }
+            offer(release)
+        } catch {
+            // Offline or the server is down: try again on the next hourly tick.
+            if manual { phase = .failed("Couldn't reach the update server.") }
+        }
+    }
+
+    /// Asks the server which release is out now.
+    private func newest(manual: Bool) async throws -> Release {
         let newInstall = defaults.bool(forKey: "pendingNewInstall")
         var parts = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
         parts.queryItems = [
@@ -86,22 +102,15 @@ final class Updater: ObservableObject {
         ]
         var request = URLRequest(url: parts.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Stash/\(current) (macOS \(Self.osVersion); \(Self.arch))", forHTTPHeaderField: "User-Agent")
-        do {
-            let (data, response) = try await Self.session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError("The update server didn't answer.") }
-            let release = try JSONDecoder().decode(Release.self, from: data)
-            if !manual {
-                defaults.set(Self.today(), forKey: "lastCheckDay")
-                defaults.set(false, forKey: "pendingNewInstall")
-                Telemetry.shared.sendDaily()
-            }
-            defaults.set(try JSONEncoder().encode(release), forKey: "latestRelease")
-            available = Self.isNewer(release.version, than: current) ? release : nil
-            upToDate = available == nil
-        } catch {
-            // Offline or the server is down: try again on the next hourly tick.
-            if manual { phase = .failed("Couldn't reach the update server.") }
-        }
+        let (data, response) = try await Self.session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError("The update server didn't answer.") }
+        return try JSONDecoder().decode(Release.self, from: data)
+    }
+
+    private func offer(_ release: Release) {
+        defaults.set(try? JSONEncoder().encode(release), forKey: "latestRelease")
+        available = Self.isNewer(release.version, than: current) ? release : nil
+        upToDate = available == nil
     }
 
     private var isFailed: Bool { if case .failed = phase { true } else { false } }
@@ -125,15 +134,22 @@ final class Updater: ObservableObject {
     /// Downloads the DMG, checks the app inside it, swaps it in for the running copy and relaunches.
     /// When the app's folder isn't writable, opens the download in the browser instead.
     func install() {
-        guard let release = available, let url = URL(string: release.url), !isBusy else { return }
+        guard available != nil, !isBusy else { return }
         let target = target
-        guard FileManager.default.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
-            NSWorkspace.shared.open(url)
-            return
-        }
         progress = 0
         phase = .downloading
         Task { @MainActor in
+            // The release on offer can be a day old, and only the newest one can be downloaded.
+            if let latest = try? await self.newest(manual: true) { self.offer(latest) }
+            guard let release = self.available, let url = URL(string: release.url) else {
+                self.phase = .idle
+                return
+            }
+            guard FileManager.default.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
+                self.phase = .idle
+                NSWorkspace.shared.open(url)
+                return
+            }
             do {
                 let file = try await Self.download(url) { fraction in
                     DispatchQueue.main.async { self.progress = max(self.progress, fraction) }
