@@ -1,0 +1,22 @@
+// stash.paperknife.app. Settings match the live Worker (read back from Cloudflare, Dec 19 2026).
+// Deploy from this folder in two steps, so the address itself is never touched:
+//   wrangler versions upload      gives a private preview address
+//   wrangler versions deploy      sends visitors to it
+// Undo: wrangler rollback --name stash-site   (the site before the burrow is version 7af37a45-f085-4284-a4e2-87f00c6062ab)
+// Stats go to the same D1 database as before, so `stash-stats` keeps its history.
+{
+  "name": "stash-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "upload_source_maps": true,
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/", "/index.html", "/download", "/latest.json", "/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "STATS", "database_name": "stash-stats", "database_id": "274a2a4a-b781-430e-9deb-0df233d7dedd" }
+  ]
+}

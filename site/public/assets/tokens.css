@@ -1,0 +1,71 @@
+/* Stash site tokens. Blue means "copied" everywhere: the selection, the slips, the one main button. */
+@font-face { font-family: "Bagel Fat One"; src: url("/fonts/bagel-fat-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("/fonts/hanken-grotesk.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+
+:root {
+  --font-display: "Bagel Fat One", "Arial Rounded MT Bold", "Arial Black", sans-serif;
+  --font-body: "Hanken Grotesk", "Avenir Next", "Helvetica Neue", sans-serif;
+  --font-app: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ink: oklch(21% 0.035 20);
+  --paper: oklch(97% 0.012 20);
+
+  --copy: oklch(54% 0.22 262);
+  --copy-deep: oklch(46% 0.2 264);
+  --on-copy: oklch(98% 0.01 262);
+  --slip: oklch(97% 0.012 262);
+  --slip-ink: oklch(33% 0.06 264);
+  --board-violet: oklch(66% 0.17 295);
+  --board-blue: oklch(70% 0.14 248);
+
+  --sky: oklch(89% 0.05 18);
+  --sky-low: oklch(93% 0.045 55);
+  --cloud: oklch(97% 0.015 20);
+  --turf: oklch(55% 0.115 158);
+  --turf-deep: oklch(41% 0.09 162);
+  --wood: oklch(48% 0.075 45);
+  --bore: oklch(17% 0.03 20);
+
+  /* strata, top to bottom, each with the cave dug into it */
+  --loam: oklch(42% 0.085 32);      --loam-in: oklch(25% 0.05 28);     --loam-ink: oklch(95% 0.03 45);
+  --clay: oklch(63% 0.145 45);      --clay-in: oklch(17% 0.028 45);    --clay-ink: oklch(94% 0.03 65);
+  --sand: oklch(82% 0.135 86);      --sand-in: oklch(93% 0.075 95);    --sand-ink: oklch(27% 0.05 70);
+  --lime: oklch(64% 0.09 192);      --lime-in: oklch(93% 0.035 190);   --lime-ink: oklch(25% 0.045 205);
+  --marl: oklch(48% 0.1 250);       --marl-in: oklch(25% 0.065 255);   --marl-ink: oklch(94% 0.025 240);
+  --shale: oklch(39% 0.075 300);    --shale-in: oklch(89% 0.04 315);   --shale-ink: oklch(25% 0.05 305);
+  --peat: oklch(33% 0.075 12);      --peat-in: oklch(23% 0.055 8);     --peat-ink: oklch(94% 0.03 30);
+  --deep-1: oklch(36% 0.045 235);
+  --deep-2: oklch(32% 0.045 195);
+  --deep-3: oklch(29% 0.045 150);
+  --deep-4: oklch(26% 0.04 95);
+  --deep-5: oklch(23% 0.035 55);
+  --deep-6: oklch(18% 0.02 35);     --deep-6-in: oklch(29% 0.045 45);
+  --deep-ink: oklch(93% 0.02 80);
+
+  --fur: oklch(75% 0.135 62);
+  --fur-dark: oklch(61% 0.135 50);
+  --cream: oklch(96% 0.028 82);
+  --skin: oklch(77% 0.105 15);
+  --eye: oklch(19% 0.03 30);
+
+  --pic-sky: oklch(83% 0.07 215); --pic-sun: oklch(88% 0.14 92); --pic-hill: oklch(50% 0.08 265);
+  --pic-snow: oklch(96% 0.01 240); --pic-sea: oklch(58% 0.1 200);
+  --relic-1: oklch(76% 0.04 85); --relic-2: oklch(90% 0.035 85); --relic-d: oklch(33% 0.035 60);
+  --stone: oklch(45% 0.02 265); --stone-2: oklch(51% 0.02 265); --carbon: oklch(30% 0.09 268);
+  --ochre: oklch(60% 0.15 40);
+  --lamp: oklch(87% 0.14 88);
+  --pick-pink: oklch(55% 0.2 0);
+  --rock-big: oklch(52% 0.055 300); --rock-big-2: oklch(45% 0.055 300);
+
+  --app: oklch(16% 0.006 270); --app-line: oklch(100% 0 0 / .1); --app-hi: oklch(100% 0 0 / .11);
+  --app-ink: oklch(95% 0.003 270); --app-ink-2: oklch(70% 0.008 270);
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.6, 0, .9, .4);
+  --dur: .22s;
+  --r: 14px;
+  --gut: clamp(1.1rem, 4vw, 3.5rem);
+  --rail: 0px;
+}
+@media (min-width: 1000px) { :root { --rail: 8.5rem; } }

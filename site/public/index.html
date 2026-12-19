@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stash for Mac: everything you copy, kept</title>
+<meta name="description" content="A free clipboard history for Mac that stays small. Stash keeps every text, link, file and picture you copy, and finds it again with one shortcut. About 18 MB of memory.">
+<link rel="canonical" href="https://stash.paperknife.app/">
+<meta name="theme-color" content="#f3cfcb">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stash for Mac">
+<meta property="og:url" content="https://stash.paperknife.app/">
+<meta property="og:title" content="Stash for Mac: everything you copy, kept">
+<meta property="og:description" content="A free clipboard history for Mac, looked after by a hamster. About 18 MB of memory.">
+<meta property="og:image" content="https://stash.paperknife.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/burrow.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Stash",
+  "alternateName": "Stash for Mac",
+  "url": "https://stash.paperknife.app/",
+  "description": "Clipboard history for macOS that stays small: everything you copy, one shortcut away, in about 18 MB of memory.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 14 or later",
+  "image": "https://stash.paperknife.app/icon-280.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "url": "https://stash.paperknife.app/download" },
+  "author": { "@type": "Person", "name": "Kalki", "url": "https://github.com/kalki-kgp" }
+}
+</script>
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/hamster.js" defer></script>
+<script src="/assets/panel.js" defer></script>
+<script src="/assets/burrow.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#cheeks">Skip to what Stash does</a>
+
+<header class="top">
+  <a class="brand" href="#top"><img src="/icon-96.png" alt="" width="30" height="30">Stash</a>
+  <div class="top-r">
+    <button type="button" class="keys" data-open-panel aria-haspopup="dialog">
+      <span class="caps" aria-hidden="true"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd></span><span class="keys-t">Open Stash</span><b id="kept" hidden>0</b>
+    </button>
+    <a class="dl small" href="/download">Download</a>
+  </div>
+</header>
+
+<nav class="gauge" id="gauge" aria-label="How deep you are">
+  <ol>
+    <li><a href="#top"><span>just now</span></a></li>
+    <li><a href="#cheeks"><span>2 minutes ago</span></a></li>
+    <li><a href="#search"><span>yesterday</span></a></li>
+    <li><a href="#paste"><span>last week</span></a></li>
+    <li><a href="#pictures"><span>last month</span></a></li>
+    <li><a href="#private"><span>6 months ago</span></a></li>
+    <li><a href="#weight"><span>last year</span></a></li>
+    <li><a href="#install"><span>2 years ago</span></a></li>
+    <li><a href="#history"><span>1975</span></a></li>
+    <li><a href="#hand"><span>40,000 years ago</span></a></li>
+  </ol>
+  <i class="gauge-at" id="gauge-at" aria-hidden="true"></i>
+</nav>
+
+<main id="world">
+
+  <section class="room surface" id="top" aria-labelledby="h-top">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="hero">
+      <h1 id="h-top"><span class="sel" id="h1-sel">Everything you&nbsp;copy</span>, kept.</h1>
+      <p class="lede">Stash is a clipboard history for Mac. It keeps every text, link, file and picture you copy, and one shortcut brings any of them back. It runs in about 18&nbsp;MB of memory.</p>
+      <div class="cta">
+        <a class="dl" href="/download">Download for Mac</a>
+        <p class="fine">Free, for macOS 14 or later.<br>Apple silicon and Intel.</p>
+      </div>
+      <p class="nudge"><span class="fine-ptr">Select any words on this page and press <kbd>⌘</kbd><kbd>C</kbd>. He'll take them.</span><span class="coarse-ptr">Tap something in the grass. He'll take it.</span></p>
+    </div>
+    <div class="things" id="things">
+      <button type="button" class="thing t-note" data-copy="Meeting moved to Thursday, 4 pm. Same room." data-x=".075" data-xm=".16"><span class="vh">Copy the note: </span><span class="t-paper">Meeting moved to Thursday, 4&nbsp;pm. Same room.</span><i class="t-stick"></i></button>
+      <button type="button" class="thing t-flag" data-copy="#7C5CFF" data-x=".315" data-xm=".88"><span class="vh">Copy the color </span><span class="t-cloth">#7C5CFF</span><i class="t-pole"></i></button>
+      <button type="button" class="thing t-link" data-copy="https://github.com/kalki-kgp/stash" data-x=".485" data-xm="0"><span class="vh">Copy the link </span><span class="t-board">kalki-kgp/stash</span><i class="t-stick"></i></button>
+      <button type="button" class="thing t-pic" data-copy="Image 1024×768" data-kind="image" data-x=".875" data-xm="0"><span class="vh">Copy the picture</span>
+        <svg viewBox="0 0 120 130" aria-hidden="true"><path d="M30 128 54 60M90 128 66 60M60 128V70" stroke="var(--wood)" stroke-width="6" stroke-linecap="round"/><rect x="6" y="6" width="108" height="78" rx="7" fill="var(--wood)"/><use href="#pic" x="13" y="13" width="94" height="64"/></svg>
+      </button>
+    </div>
+    <span class="spot" data-spot></span>
+    <svg class="lip" id="lip" aria-hidden="true"></svg>
+  </section>
+
+  <section class="room" id="cheeks" data-scene="right" aria-labelledby="h-cheeks">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-cheeks">Your Mac remembers one thing.</h2>
+        <p>Copy something new and the last copy is gone. Stash keeps them all, text and links, formatting, files and pictures, until you clear them.</p>
+        <button type="button" class="btn" id="copy-one">Copy something</button>
+        <p class="tally" aria-live="polite"><span><b id="n-mac">0</b> on your Mac's clipboard</span><span><b id="n-ham">0</b> in his cheeks</span></p>
+      </div>
+      <div class="scene">
+        <div class="tray" aria-hidden="true"><div class="tray-slot" id="slot"></div><p>your Mac</p></div>
+        <div class="heap" id="heap" aria-hidden="true"></div>
+        <span class="spot" data-spot style="left:55%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="search" data-scene="full" aria-labelledby="h-search">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-search">Find it in the dark.</h2>
+        <div>
+          <p>Press your shortcut and type a few letters. Exact matches come first, then near ones, so <button type="button" class="try" data-q="stsh">stsh</button> still finds stash. Try <button type="button" class="try" data-q="invoice">invoice</button> or <button type="button" class="try" data-q="#">#</button>.</p>
+          <label class="field"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.4 3.4"/></svg><span class="vh">Search the wall</span><input id="wall-q" type="text" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+          <p class="fine" id="wall-n" aria-live="polite">The lights come on for what matches.</p>
+        </div>
+      </div>
+      <div class="scene">
+        <ul class="wall" id="wall" aria-label="Old copies, stacked on the wall"></ul>
+        <span class="spot" data-spot style="left:50%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="paste" data-scene="left" aria-labelledby="h-paste">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-paste">Pasted where you were typing.</h2>
+        <p>Pick an item with <kbd>⌥</kbd><kbd>↩</kbd> and it lands in the app you came from. Add <kbd>⇧</kbd> and the fonts and colors stay behind.</p>
+        <dl class="table">
+          <div><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd></dt><dd>Open Stash, or record your own shortcut</dd></div>
+          <div><dt><kbd>↩</kbd></dt><dd>Copy the item</dd></div>
+          <div><dt><kbd>⌥</kbd><kbd>↩</kbd></dt><dd>Paste it right away</dd></div>
+          <div><dt><kbd>⌥</kbd><kbd>⇧</kbd><kbd>↩</kbd></dt><dd>Paste only the words</dd></div>
+          <div><dt><kbd>⌥</kbd><kbd>P</kbd></dt><dd>Pin it to the top</dd></div>
+          <div><dt><kbd>⌘</kbd><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Copy one of the first nine</dd></div>
+        </dl>
+      </div>
+      <div class="scene">
+        <div class="desk">
+          <div class="letter" id="letter" contenteditable="true" role="textbox" aria-multiline="true" aria-label="A letter to Maya" spellcheck="false">Hi Maya,<br>the new version is up: </div>
+          <div class="picks" id="picks" role="group" aria-label="Pick something for him to paste">
+            <button type="button" data-html="<b style='color:var(--pick-pink);font-family:Georgia,serif;font-style:italic'>Q3 numbers are in</b>"><b class="fancy">Q3 numbers are in</b></button>
+            <button type="button">stash.paperknife.app</button>
+            <button type="button">hello@example.com</button>
+            <button type="button">see you Thursday</button>
+          </div>
+          <label class="switch"><input type="checkbox" id="plain"><i aria-hidden="true"></i>Only the words <kbd>⌥</kbd><kbd>⇧</kbd><kbd>↩</kbd></label>
+        </div>
+        <span class="spot" data-spot style="left:84%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="pictures" data-scene="right" aria-labelledby="h-pictures">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-pictures">Screenshots, flattened.</h2>
+        <p>A big screenshot can sit on the clipboard as a 26&nbsp;MB TIFF. Stash keeps each picture once, as HEIC, which comes out about 60 times smaller.</p>
+        <button type="button" class="btn" id="jump">Jump on it</button>
+        <p class="fine" id="press-say" aria-live="polite">It takes him five jumps.</p>
+      </div>
+      <div class="scene">
+        <figure class="framed" aria-hidden="true"><svg viewBox="0 0 94 64"><use href="#pic" width="94" height="64"/></svg><figcaption>same picture</figcaption></figure>
+        <div class="block" id="block" aria-hidden="true"><svg viewBox="0 0 94 64" preserveAspectRatio="none"><use href="#pic" width="94" height="64"/></svg></div>
+        <p class="weighs" aria-hidden="true"><b id="mb">26 MB</b></p>
+        <span class="spot" data-spot style="left:60%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="private" data-scene="left" aria-labelledby="h-private">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-private">He won't look at passwords.</h2>
+        <p>Password managers mark what they copy as private, and Stash never saves those. <kbd>⌥</kbd>-click its menu bar icon and it stops saving anything until you click again.</p>
+        <p>Your history stays in a folder on your Mac. Once a day Stash checks for an update and sends anonymous counts, such as how often you open it, and never anything you copied. One switch in Settings turns both off. <a href="https://github.com/kalki-kgp/stash/blob/master/PRIVACY.md">Every field it sends</a></p>
+      </div>
+      <div class="scene">
+        <div class="offers" role="group" aria-label="Offer him something">
+          <button type="button" data-offer="Grandma's banana bread, 3 eggs">a recipe</button>
+          <button type="button" data-offer="https://maps.example.com/lake">a link</button>
+          <button type="button" data-offer="" data-secret>a password</button>
+          <label class="switch"><input type="checkbox" id="pause"><i aria-hidden="true"></i>Pause saving</label>
+        </div>
+        <p class="aside" id="offer-say" aria-live="polite"></p>
+        <span class="spot" data-spot style="left:44%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="weight" data-scene="right" aria-labelledby="h-weight">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-weight">The same 1,000 copies, in a smaller hole.</h2>
+        <p>Stash was built after Maccy reached 1&nbsp;GB of memory on a history of 1,000 items. With the same 1,000 items, Stash uses about 18&nbsp;MB.</p>
+        <div class="seg" role="radiogroup" aria-label="What to compare">
+          <label><input type="radio" name="w" value="mem" checked>Memory</label>
+          <label><input type="radio" name="w" value="disk">On disk</label>
+        </div>
+        <p class="fine">Measured on one Mac with the same history. The two blocks are drawn to scale by area.</p>
+      </div>
+      <div class="scene">
+        <button type="button" class="boulder" id="boulder" aria-describedby="push-say"><span><b id="w-maccy">1 GB</b>Maccy</span></button>
+        <div class="pebble" id="pebble"><i></i><span><b id="w-stash">18 MB</b>Stash</span></div>
+        <p class="aside" id="push-say">Click the big one. He'll try to move it.</p>
+        <span class="spot" data-spot style="left:84%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="install" data-scene="left" aria-labelledby="h-install">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-install">Move him in.</h2>
+        <p>Every feature is free, with no account and no trial.</p>
+        <div class="cta">
+          <a class="dl" href="/download">Download for Mac</a>
+          <p class="fine"><span data-version>Version 1.0.5</span><br>macOS 14 or later</p>
+        </div>
+        <ol class="steps">
+          <li>Open the download and drag Stash into Applications.</li>
+          <li>Open it once. macOS says it can't check the app, because Apple charges $99 a year for that. Click Done.</li>
+          <li>In System Settings, Privacy &amp; Security, click Open Anyway. You only do this once.</li>
+          <li>Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd>. He's in.</li>
+        </ol>
+        <div class="brew"><code id="brew">brew tap kalki-kgp/tap
+brew trust kalki-kgp/tap
+brew install --cask stash-clipboard</code><button type="button" data-copy-from="#brew">Copy</button></div>
+      </div>
+      <div class="scene">
+        <div class="asks">
+          <details><summary>Can I bring my Maccy history?</summary><p>Yes. If Maccy is installed, setup offers to import it, with pins, copy counts and pictures. Stash reads Maccy's data and never changes it.</p></details>
+          <details><summary>Is it open source?</summary><p>You can read the code on GitHub, change it and build it for your own use. You can't redistribute it, so the right word is source available.</p></details>
+          <details><summary>Where did it go? There's no Dock icon.</summary><p>It lives in the menu bar. On a MacBook with a notch the icon can hide behind it. The shortcut works either way.</p></details>
+          <details><summary>How does it stay that small?</summary><p>Text lives in an index on disk, so searching doesn't load your history into memory. Big pictures are decoded by a helper that quits when it's done, and the memory goes back to your Mac.</p></details>
+        </div>
+        <div class="nest" aria-hidden="true"></div>
+        <span class="spot" data-spot style="left:50%"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="history" data-side="left" aria-labelledby="h-history">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="find">
+      <button type="button" class="relic" data-copy="Cut, copy and paste, 1975" aria-label="Take the computer"><svg viewBox="0 0 200 180"><use href="#r-alto"/></svg></button>
+      <div><h2 id="h-history" class="year">1975</h2><p>Keep digging and you get to older copies. Larry Tesler and Tim Mott build Gypsy at Xerox PARC, a word processor with cut, copy and paste.</p><a href="https://github.com/kalki-kgp/stash">Stash on GitHub</a></div>
+    </div>
+  </section>
+  <section class="band" data-side="right">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="find">
+      <button type="button" class="relic" data-copy="Xerox 914, 1959" aria-label="Take the copier"><svg viewBox="0 0 200 180"><use href="#r-xerox"/></svg></button>
+      <div><h3 class="year">1959</h3><p>The Xerox 914 copies onto plain paper at the push of a button. It weighs about 290&nbsp;kg.</p><a href="https://github.com/kalki-kgp/stash/issues">Tell me what broke</a></div>
+    </div>
+  </section>
+  <section class="band" data-side="left">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="find">
+      <button type="button" class="relic" data-copy="Carbon paper, 1806" aria-label="Take the carbon paper"><svg viewBox="0 0 200 180"><use href="#r-carbon"/></svg></button>
+      <div><h3 class="year">1806</h3><p>Ralph Wedgwood patents carbon paper in London. Write it once, keep one.</p><a href="https://ko-fi.com/kalkikgp">Buy me a coffee</a></div>
+    </div>
+  </section>
+  <section class="band" data-side="right">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="find">
+      <button type="button" class="relic" data-copy="Movable type, about 1450" aria-label="Take the printing type"><svg viewBox="0 0 200 180"><use href="#r-type"/></svg></button>
+      <div><h3 class="year">About 1450</h3><p>Gutenberg prints with movable type in Mainz. The letters are backwards, so the copies come out right.</p><a href="https://github.com/kalki-kgp/stash/blob/master/LICENSE">License</a></div>
+    </div>
+  </section>
+  <section class="band" data-side="left">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="find">
+      <button type="button" class="relic" data-copy="The Rosetta Stone, 196 BC" aria-label="Take the Rosetta Stone"><svg viewBox="0 0 200 180"><use href="#r-rosetta"/></svg></button>
+      <div><h3 class="year">196 BC</h3><p>The Rosetta Stone carries one decree three times, in hieroglyphs, Demotic and Greek. Somebody really wanted it kept.</p><a href="https://github.com/kalki-kgp/stash/blob/master/PRIVACY.md">Privacy</a></div>
+    </div>
+  </section>
+
+  <section class="room last" id="hand" data-scene="right" aria-labelledby="h-hand">
+    <svg class="rock" aria-hidden="true"></svg>
+    <div class="cave">
+      <div class="say">
+        <h2 id="h-hand">About 40,000 years ago</h2>
+        <p>Someone in a cave in Sulawesi puts a hand on the wall and blows paint around it. It's still there.</p>
+        <p>The hamster would like to be kept too.</p>
+        <a class="btn" href="#top" id="up">Back up to the grass</a>
+        <p class="fine">Stash is made by <a href="https://github.com/kalki-kgp">Kalki</a>.</p>
+      </div>
+      <div class="scene">
+        <svg class="stencil" id="stencil" viewBox="0 0 360 300" aria-hidden="true"></svg>
+        <span class="spot" data-spot style="left:74%"></span>
+      </div>
+    </div>
+  </section>
+
+  <div id="ham" aria-hidden="true"></div>
+  <button type="button" id="pet" aria-label="Pet the hamster"></button>
+  <div id="air" aria-hidden="true"></div>
+</main>
+
+<div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Stash" hidden></div>
+<p class="vh" id="live" aria-live="polite"></p>
+
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <pattern id="l-loam" width="46" height="40" patternUnits="userSpaceOnUse"><g fill="currentColor"><circle cx="8" cy="9" r="2"/><circle cx="31" cy="5" r="1.4"/><circle cx="22" cy="24" r="2.4"/><circle cx="41" cy="31" r="1.6"/><circle cx="6" cy="33" r="1.3"/></g></pattern>
+    <pattern id="l-clay" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M4 8h20M34 22h16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></pattern>
+    <pattern id="l-sand" width="24" height="24" patternUnits="userSpaceOnUse"><g fill="currentColor"><circle cx="5" cy="6" r="1.7"/><circle cx="17" cy="18" r="1.7"/></g></pattern>
+    <pattern id="l-lime" width="72" height="48" patternUnits="userSpaceOnUse"><path d="M0 1h72M0 25h72M18 1v24M54 25v24" stroke="currentColor" stroke-width="2.4" fill="none"/></pattern>
+    <pattern id="l-marl" width="48" height="32" patternUnits="userSpaceOnUse"><path d="m6 8 6 6 6-6M30 22l6 6 6-6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></pattern>
+    <pattern id="l-shale" width="64" height="18" patternUnits="userSpaceOnUse"><path d="M2 5h26M38 14h22" stroke="currentColor" stroke-width="2"/></pattern>
+    <pattern id="l-peat" width="60" height="44" patternUnits="userSpaceOnUse"><path d="M4 12q8-8 16 0t16 0M30 34q7-7 14 0" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/></pattern>
+    <pattern id="l-granite" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M10 5v10M5 10h10M32 27v10M27 32h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></pattern>
+    <pattern id="l-pebble" width="80" height="60" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" stroke-width="2.4"><ellipse cx="18" cy="16" rx="11" ry="7"/><ellipse cx="56" cy="40" rx="14" ry="9"/><circle cx="54" cy="10" r="4"/><circle cx="14" cy="46" r="5"/></g></pattern>
+  </defs>
+  <symbol id="pic" viewBox="0 0 94 64" preserveAspectRatio="none"><rect width="94" height="64" fill="var(--pic-sky)"/><circle cx="68" cy="17" r="8" fill="var(--pic-sun)"/><path d="M0 46 24 18l17 20 13-13 40 30v9H0Z" fill="var(--pic-hill)"/><path d="M24 18 41 38l-9 2-7-7-8 5-4-7Z" fill="var(--pic-snow)"/><path d="M0 52q24-9 48 0t46-2v14H0Z" fill="var(--pic-sea)"/></symbol>
+  <symbol id="b-key" viewBox="0 0 80 60"><rect x="14" y="6" width="52" height="50" rx="11" fill="var(--relic-d)"/><rect x="18" y="5" width="44" height="41" rx="9" fill="var(--relic-2)"/><path d="M34 20v12M46 20v12M34 20h12M34 32h12M34 20a4 4 0 1 0-4 4h20a4 4 0 1 0-4-4M34 32a4 4 0 1 1-4-4h20a4 4 0 1 1-4 4" fill="none" stroke="var(--relic-d)" stroke-width="2.6"/></symbol>
+  <symbol id="b-disk" viewBox="0 0 80 60"><path d="M14 4h44l8 8v44H14Z" fill="var(--board-blue)"/><rect x="25" y="4" width="28" height="17" fill="var(--relic-2)"/><rect x="42" y="7" width="6" height="11" fill="var(--marl)"/><rect x="21" y="30" width="38" height="26" fill="var(--slip)"/><path d="M27 39h26M27 47h15" stroke="var(--board-blue)" stroke-width="3"/></symbol>
+  <symbol id="b-seed" viewBox="0 0 80 60"><path d="M10 32C22 8 50 6 72 26 54 54 24 56 10 32Z" fill="var(--eye)"/><path d="M20 31Q40 18 60 26M24 38Q42 32 58 33" fill="none" stroke="var(--cream)" stroke-width="3.4" stroke-linecap="round"/></symbol>
+  <symbol id="b-worm" viewBox="0 0 80 60"><path d="M8 46q9-24 22-9t20-6 16-16" fill="none" stroke="var(--skin)" stroke-width="13" stroke-linecap="round"/><circle cx="64" cy="14" r="2.2" fill="var(--eye)"/><circle cx="70" cy="18" r="2.2" fill="var(--eye)"/></symbol>
+  <symbol id="b-cursor" viewBox="0 0 80 60"><path d="M30 6q7 0 10 4 3-4 10-4M30 54q7 0 10-4 3 4 10 4M40 10v40M34 31h12" fill="none" stroke="var(--relic-2)" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="b-sock" viewBox="0 0 80 60"><path d="M28 4h22v28l14 10q8 8-2 14-8 3-16-2L32 44q-4-4-4-9Z" fill="var(--ochre)"/><path d="M28 4h22v8H28ZM28 18h22v6H28Z" fill="var(--relic-2)"/></symbol>
+  <symbol id="b-bone" viewBox="0 0 80 60"><rect x="8" y="10" width="64" height="44" rx="10" fill="var(--relic-d)"/><rect x="12" y="8" width="56" height="37" rx="8" fill="var(--relic-1)"/><text x="40" y="32" text-anchor="middle" font-family="Hanken Grotesk, sans-serif" font-weight="700" font-size="17" fill="var(--relic-d)">Ctrl</text></symbol>
+  <symbol id="r-alto" viewBox="0 0 200 180"><rect x="44" y="10" width="92" height="118" rx="10" fill="var(--relic-1)"/><rect x="54" y="20" width="72" height="94" rx="4" fill="var(--relic-d)"/><path d="M64 36h50M64 50h38" stroke="var(--relic-2)" stroke-width="5" stroke-linecap="round"/><rect x="62" y="60" width="44" height="14" rx="3" fill="var(--copy)"/><path d="M68 67h30" stroke="var(--on-copy)" stroke-width="4" stroke-linecap="round"/><path d="M64 88h46" stroke="var(--relic-2)" stroke-width="5" stroke-linecap="round"/><path d="M76 128h28l6 16H70Z" fill="var(--relic-2)"/><path d="M24 146h122l10 24H14Z" fill="var(--relic-1)"/><path d="M34 154h100M30 162h108" stroke="var(--relic-d)" stroke-width="3" stroke-dasharray="7 4"/><path d="M146 150q20-22 26 4" stroke="var(--relic-2)" stroke-width="3" fill="none"/><rect x="163" y="152" width="22" height="18" rx="6" fill="var(--relic-2)"/><path d="M169 152v7M174 152v7M179 152v7" stroke="var(--relic-d)" stroke-width="2"/></symbol>
+  <symbol id="r-xerox" viewBox="0 0 200 180"><path d="M16 60h168v102a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8Z" fill="var(--relic-1)"/><path d="M10 44h180a6 6 0 0 1 6 6v14H4V50a6 6 0 0 1 6-6Z" fill="var(--relic-2)"/><rect x="26" y="30" width="86" height="16" rx="4" fill="var(--relic-d)"/><circle cx="142" cy="54" r="6" fill="var(--copy)"/><circle cx="162" cy="54" r="6" fill="var(--relic-d)"/><rect x="30" y="86" width="140" height="10" rx="5" fill="var(--relic-d)"/><path d="M46 92h74v48l-10 8H46Z" fill="var(--slip)"/><path d="M58 108h48M58 120h36" stroke="var(--relic-1)" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="r-carbon" viewBox="0 0 200 180"><rect x="62" y="20" width="104" height="134" rx="5" fill="var(--slip)" transform="rotate(9 114 87)"/><rect x="46" y="22" width="104" height="134" rx="4" fill="var(--carbon)" transform="rotate(2 98 89)"/><rect x="28" y="26" width="104" height="134" rx="5" fill="var(--slip)" transform="rotate(-6 80 93)"/><g fill="none" stroke="var(--relic-d)" stroke-width="4" stroke-linecap="round" transform="rotate(-6 80 93)"><path d="M42 54q8-12 14 0t14 0 14 0 14 0M42 78q8-12 14 0t14 0 14 0 14 0 12 0M42 102q8-12 14 0t14 0 14 0"/></g></symbol>
+  <symbol id="r-type" viewBox="0 0 200 180"><path d="M40 62 66 40h94l-26 22Z" fill="var(--relic-2)"/><path d="M134 62 160 40v104l-26 24Z" fill="var(--relic-d)"/><rect x="40" y="62" width="94" height="106" rx="3" fill="var(--relic-1)"/><path d="M40 138h94v12H40Z" fill="var(--relic-d)"/><g transform="translate(176 0) scale(-1 1)"><text x="88" y="126" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="84" fill="var(--relic-d)">a</text></g></symbol>
+  <symbol id="r-rosetta" viewBox="0 0 200 180"><path d="M40 32 76 14l30 6 34 20 22 8 8 112-52 12-88-6Z" fill="var(--relic-d)"/><path d="M40 32 76 14l30 6 34 20 22 8 1 12-118 8Z" fill="var(--stone)"/><path d="M45 68 163 60l3 46-118 10Z" fill="var(--stone-2)"/><path d="m48 116 118-10 4 54-52 12-72-5Z" fill="var(--stone)"/><g stroke="var(--relic-2)" stroke-width="3.4" fill="none" stroke-linecap="round"><path d="M56 40v8m8-10h6m6-4v12m10-10 6 8m8-9h8m8 2v9m10-6h7"/><path d="M55 56h6m8-4v7m8-5 7 3m8-4v6m10-5h7m8-1 7 4"/><path d="M56 80q8 5 14-1t16 2 16-3 16 2 16-2 18 1M57 96q10 5 18-1t18 2 18-3 18 2 24-3"/><path stroke-dasharray="5 5" d="m60 130 98-9M60 142l100-9M62 154l92-7"/></g></symbol>
+</svg>
+</body>
+</html>
