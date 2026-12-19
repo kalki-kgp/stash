@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Stash for the first time</title>
+<meta name="description" content="Stash is downloading. macOS blocks apps from outside the App Store the first time you open them. Here is how to open it, step by step.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3cfcb">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/burrow.css">
+<script src="/assets/hamster.js" defer></script>
+</head>
+<body class="guide">
+<header class="top"><a class="brand" href="/"><img src="/icon-96.png" alt="" width="30" height="30">Stash</a></header>
+<main>
+  <p data-status>Stash is downloading. If nothing happened, <a href="/download" data-retry>download it again</a>.</p>
+  <h1>One more step, the first time.</h1>
+  <p class="lede">macOS blocks apps from outside the App Store until you say they're fine. Nothing is broken. It takes four clicks, once.</p>
+  <p><b>You need macOS 14 Sonoma or later.</b> To check, open the Apple menu and choose About This Mac.</p>
+  <ol>
+    <li><h2>Drag Stash into Applications</h2><p>Open the Stash DMG in your Downloads, then drag the icon onto the Applications folder.</p></li>
+    <li><h2>Open it, then click Done</h2><p>macOS says Stash was not opened because Apple could not verify it. Click <b>Done</b>, not Move to Trash.</p></li>
+    <li><h2>Click Open Anyway</h2><p>In System Settings, go to <b>Privacy &amp; Security</b> and scroll to Security. Next to the line about Stash, click <b>Open Anyway</b>. The button only shows for about an hour after step 2.</p></li>
+    <li><h2>Confirm with your password</h2><p>Click <b>Open Anyway</b> once more and use your password or Touch ID. Stash opens and walks you through a short setup.</p></li>
+  </ol>
+  <h2>Prefer Terminal?</h2>
+  <p>After step 1, paste this. It clears the download flag, so macOS opens Stash without asking.</p>
+  <div class="term"><code data-cmd>xattr -dr com.apple.quarantine /Applications/Stash.app &amp;&amp; open /Applications/Stash.app</code><button type="button" data-copy>Copy</button></div>
+  <p class="fine">Apple charges developers $99 a year to sign apps for outside the App Store. Stash is free and made by one person, so it isn't signed yet. Its code is <a href="https://github.com/kalki-kgp/stash">on GitHub</a>. Stuck? <a href="https://github.com/kalki-kgp/stash/issues">Tell me</a>.</p>
+</main>
+<div class="hill" aria-hidden="true"><div id="ham" class="up"></div><button type="button" id="pet" tabindex="-1" hidden></button></div>
+<script>
+// Arrived from a Download button: start the download from here, once.
+(() => {
+  const q = new URLSearchParams(location.search), dl = new URLSearchParams(q); dl.delete("dl");
+  const href = "/download" + (String(dl) ? "?" + dl : ""), retry = document.querySelector("[data-retry]"); retry.href = href;
+  if (q.get("dl") === "1") { history.replaceState(null, "", "/install"); setTimeout(() => location.href = href, 300); }
+  else { const p = document.querySelector("[data-status]"); p.textContent = "Haven't downloaded it yet? "; retry.textContent = "Download Stash"; p.append(retry, "."); }
+  const b = document.querySelector("[data-copy]"); b.onclick = () => navigator.clipboard.writeText(document.querySelector("[data-cmd]").textContent).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1600); });
+  addEventListener("DOMContentLoaded", () => {
+    const ham = new Hamster(document.getElementById("ham"), document.getElementById("pet")); ham.size = .95; ham.cheekTo = ham.cheeks = .6; let raf = 0, last = 0;
+    const tick = t => { raf = 0; ham.step(Math.min(.05, (t - last) / 1000 || .016)); last = t; if (ham.busy) ham.wake(); }; ham.wake = () => { raf ||= requestAnimationFrame(tick); };
+    ham.y = -12; ham.step(0); ham.do("wave", 1400); ham.say("he's on his way", 2600); setInterval(() => ham.blinkNow(), 4000);
+    addEventListener("pointermove", e => { const r = document.getElementById("ham").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top + 110, d = Math.hypot(x, y) || 1; ham.lookTo = [x / d, y / d]; ham.wake(); }, { passive: true });
+  });
+})();
+</script>
+</body>
+</html>

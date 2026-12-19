@@ -1,2 +1,5 @@
 Stash.app/
 dist/
+
+# Cloudflare working files
+site/.wrangler/

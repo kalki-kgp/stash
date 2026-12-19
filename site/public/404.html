@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Not here · Stash</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3cfcb">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/burrow.css">
+<script src="/assets/hamster.js" defer></script>
+</head>
+<body class="guide lost">
+<header class="top"><a class="brand" href="/"><img src="/icon-96.png" alt="" width="30" height="30">Stash</a></header>
+<main>
+  <h1>Nothing copied here.</h1>
+  <p class="lede">He checked both cheeks. This page doesn't exist, or it has moved.</p>
+  <a class="dl" href="/">Back to Stash</a>
+</main>
+<div class="hill" aria-hidden="true"><div id="ham" class="up"></div><button type="button" id="pet" tabindex="-1" hidden></button></div>
+<script>
+addEventListener("DOMContentLoaded", () => {
+  const ham = new Hamster(document.getElementById("ham"), document.getElementById("pet")); ham.size = .95; ham.cheekTo = ham.cheeks = 0; let raf = 0, last = 0;
+  const tick = t => { raf = 0; ham.step(Math.min(.05, (t - last) / 1000 || .016)); last = t; if (ham.busy) ham.wake(); }; ham.wake = () => { raf ||= requestAnimationFrame(tick); };
+  ham.y = -12; ham.step(0); ham.wake(); ham.say("empty", 2600); setInterval(() => ham.blinkNow(), 4000);
+  addEventListener("pointermove", e => { const r = document.getElementById("ham").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top + 110, d = Math.hypot(x, y) || 1; ham.lookTo = [x / d, y / d]; ham.wake(); }, { passive: true });
+});
+</script>
+</body>
+</html>
